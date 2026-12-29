@@ -19,6 +19,7 @@
   var btnBack = document.getElementById('btn-back');
   var btnFwd = document.getElementById('btn-fwd');
   var btnUrlToggle = document.getElementById('btn-url-toggle');
+  var btnTypeToggle = document.getElementById('btn-type-toggle');
   var btnUa = document.getElementById('btn-ua');
   var typeForm = document.getElementById('type-form');
   var typeIn = document.getElementById('type-in');
@@ -48,6 +49,7 @@
   var setupMode = false;
   var reconnectTimer = null;
   var showUrlBar = !!APP.toolbar;
+  var showTypeBar = true;
 
   if (showUrlBar) {
     urlForm.className = '';
@@ -406,10 +408,31 @@
   });
 
   /* ---- Top iPad keyboard & browser dock ---- */
+  function syncTypeBar() {
+    typeForm.className = showTypeBar ? '' : 'hidden';
+    if (btnTypeToggle) btnTypeToggle.className = showTypeBar ? 'kbtn on' : 'kbtn';
+    fitCanvas();
+  }
+
   dockOpenBtn.addEventListener('click', function () {
     dockEl.className = '';
-    fitCanvas();
+    if (dockOpenBtn.className === 'ready' && !showTypeBar) {
+      showTypeBar = true;
+    }
+    syncTypeBar();
     if (dockOpenBtn.className === 'ready') {
+      typeIn.focus();
+    }
+  });
+
+  btnTypeToggle.addEventListener('click', function () {
+    if (showTypeBar) {
+      typeIn.blur();
+      showTypeBar = false;
+      setTimeout(syncTypeBar, 250);
+    } else {
+      showTypeBar = true;
+      syncTypeBar();
       typeIn.focus();
     }
   });
