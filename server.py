@@ -600,6 +600,20 @@ class TabSession:
                 pass
         if not self.streaming:
             await self._start_screencast()
+        else:
+            await self._stop_screencast()
+            await self._start_screencast()
+        # Grab one immediate frame so an idle/already-loaded tab never shows blank
+        if not self.last_frame:
+            shot = await self.send_cdp("Page.captureScreenshot", {"format": "jpeg", "quality": self.quality}, wait=True)
+            b64 = (shot or {}).get("data")
+            if b64:
+                jpeg = base64.b64decode(b64)
+                self.last_frame = jpeg
+                try:
+                    await ws.send_bytes(jpeg)
+                except Exception:
+                    pass
         return True
 
     async def remove_client(self, ws: web.WebSocketResponse):

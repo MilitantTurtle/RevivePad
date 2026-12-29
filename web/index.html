@@ -13,10 +13,11 @@
 <link rel="icon" type="image/png" sizes="180x180" href="__APP_ICON__">
 <link rel="manifest" href="/manifest/__APP_ID__.webmanifest">
 <title>__APP_TITLE__</title>
-<link rel="stylesheet" href="/static/style.css?v=5">
+<link rel="stylesheet" href="/static/style.css?v=6">
 <script>window.IPD_APP = { id: "__APP_ID__", name: "__APP_TITLE__", toolbar: __APP_TOOLBAR__ };</script>
 </head>
 <body>
+<div id="app">
 <div id="dock" class="collapsed">
   <button id="dock-open" type="button" title="Show controls & keyboard">Controls</button>
   <div id="dock-bar">
@@ -54,6 +55,7 @@
   <canvas id="screen" width="1024" height="768"></canvas>
   <div id="ring"></div>
   <div id="status">Connecting...</div>
+</div>
 </div>
 
 <div id="auth" class="hidden">
