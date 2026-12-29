@@ -1151,7 +1151,7 @@ async def app_page_handler(request: web.Request):
     html = html.replace("__APP_ICON__", f"/icon/{app_cfg['id']}.png")
     html = html.replace("__APP_ID__", app_cfg["id"])
     html = html.replace("__APP_TOOLBAR__", "1" if app_cfg.get("toolbar") else "0")
-    return web.Response(text=html, content_type="text/html", headers={"Cache-Control": "no-cache"})
+    return web.Response(text=html, content_type="text/html", headers={"Cache-Control": "no-store, no-cache, must-revalidate"})
 
 
 async def ws_handler(request: web.Request):
@@ -1163,6 +1163,7 @@ async def ws_handler(request: web.Request):
         return web.Response(status=404, text="Unknown app")
     ws = web.WebSocketResponse(heartbeat=25)
     await ws.prepare(request)
+    print(f"[ws] connect app={app_id} remote={request.remote}")
     sess = hub.get_session(app_cfg)
     ok = await sess.add_client(ws)
     if not ok:
@@ -1180,6 +1181,7 @@ async def ws_handler(request: web.Request):
             elif msg.type in (WSMsgType.CLOSED, WSMsgType.ERROR):
                 break
     finally:
+        print(f"[ws] disconnect app={app_id} remote={request.remote}")
         await sess.remove_client(ws)
     return ws
 

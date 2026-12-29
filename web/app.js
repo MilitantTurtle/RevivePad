@@ -425,17 +425,19 @@
     }
   });
 
-  btnTypeToggle.addEventListener('click', function () {
-    if (showTypeBar) {
-      typeIn.blur();
-      showTypeBar = false;
-      setTimeout(syncTypeBar, 250);
-    } else {
-      showTypeBar = true;
-      syncTypeBar();
-      typeIn.focus();
-    }
-  });
+  if (btnTypeToggle) {
+    btnTypeToggle.addEventListener('click', function () {
+      if (showTypeBar) {
+        typeIn.blur();
+        showTypeBar = false;
+        setTimeout(syncTypeBar, 250);
+      } else {
+        showTypeBar = true;
+        syncTypeBar();
+        typeIn.focus();
+      }
+    });
+  }
 
   dockCloseBtn.addEventListener('click', function () {
     typeIn.blur();
@@ -456,9 +458,11 @@
     }
   });
 
-  btnUa.addEventListener('click', function () {
-    sendMsg({ type: 'nav', action: 'ua' });
-  });
+  if (btnUa) {
+    btnUa.addEventListener('click', function () {
+      sendMsg({ type: 'nav', action: 'ua' });
+    });
+  }
 
   urlForm.addEventListener('submit', function (e) {
     e.preventDefault();
@@ -472,23 +476,25 @@
   btnBack.addEventListener('click', function () { sendMsg({ type: 'nav', action: 'back' }); });
   btnFwd.addEventListener('click', function () { sendMsg({ type: 'nav', action: 'forward' }); });
   btnHome.addEventListener('click', function () { sendMsg({ type: 'nav', action: 'home' }); });
-  btnPin.addEventListener('click', function () {
-    var curUrl = (urlIn.value || '').trim();
-    if (!curUrl || curUrl === 'about:blank') return;
-    var name = window.prompt('Name for this new PWA tab:', curUrl.replace(/^https?:\/\/(www\.)?/i, '').split('/')[0]);
-    if (!name) return;
-    apiGet('/api/settings', function (st, d) {
-      if (st !== 200 || !d || !d.apps) return;
-      var list = d.apps.slice();
-      list.push({ name: name, url: curUrl, color: '#2563EB', glyph: name.charAt(0).toUpperCase(), toolbar: true, keep_alive: false });
-      apiPost('/api/settings', { apps: list }, function (st2) {
-        if (st2 === 200) {
-          setStatus('Pinned "' + name + '" as PWA tab', false);
-          setTimeout(function () { setStatus('', true); }, 2200);
-        }
+  if (btnPin) {
+    btnPin.addEventListener('click', function () {
+      var curUrl = (urlIn.value || '').trim();
+      if (!curUrl || curUrl === 'about:blank') return;
+      var name = window.prompt('Name for this new PWA tab:', curUrl.replace(/^https?:\/\/(www\.)?/i, '').split('/')[0]);
+      if (!name) return;
+      apiGet('/api/settings', function (st, d) {
+        if (st !== 200 || !d || !d.apps) return;
+        var list = d.apps.slice();
+        list.push({ name: name, url: curUrl, color: '#2563EB', glyph: name.charAt(0).toUpperCase(), toolbar: true, keep_alive: false });
+        apiPost('/api/settings', { apps: list }, function (st2) {
+          if (st2 === 200) {
+            setStatus('Pinned "' + name + '" as PWA tab', false);
+            setTimeout(function () { setStatus('', true); }, 2200);
+          }
+        });
       });
     });
-  });
+  }
   btnHub.addEventListener('click', function () { location.href = '/'; });
 
   function sendTyped(withEnter) {
@@ -545,6 +551,20 @@
       });
     }, 350);
   });
+
+  /* iOS 12 PWAs suspend sockets when backgrounded; reconnect cleanly on resume */
+  function ensureConnectedOnResume() {
+    if (authEl.className !== 'hidden') return;
+    if (!ws || ws.readyState !== 1) {
+      checkAuthAndConnect(100);
+    }
+    fitCanvas();
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) ensureConnectedOnResume();
+  });
+  window.addEventListener('pageshow', ensureConnectedOnResume);
+  window.addEventListener('focus', ensureConnectedOnResume);
 
   fitCanvas();
   checkAuthAndConnect(0);
