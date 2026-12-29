@@ -1072,6 +1072,23 @@ async def hub_handler(request: web.Request):
     return web.FileResponse(WEB_DIR / "hub.html", headers={"Cache-Control": "no-cache"})
 
 
+async def manifest_handler(request: web.Request):
+    app_id = request.match_info.get("app_id", "")
+    app_cfg, _ = _get_app(app_id)
+    if not app_cfg:
+        return web.json_response({"error": "Not found"}, status=404)
+    return web.json_response({
+        "name": app_cfg["name"],
+        "short_name": app_cfg["name"],
+        "start_url": f"/app/{app_cfg['id']}",
+        "scope": "/",
+        "display": "standalone",
+        "background_color": "#1e1f22",
+        "theme_color": app_cfg.get("color", "#1e1f22"),
+        "icons": [{"src": f"/icon/{app_cfg['id']}.png", "sizes": "180x180", "type": "image/png"}],
+    }, content_type="application/manifest+json")
+
+
 async def app_page_handler(request: web.Request):
     app_id = request.match_info.get("app_id", "")
     app_cfg, _ = _get_app(app_id)
@@ -1132,6 +1149,7 @@ def create_app():
     app.router.add_get("/", hub_handler)
     app.router.add_get("/settings", settings_page_handler)
     app.router.add_get("/app/{app_id}", app_page_handler)
+    app.router.add_get("/manifest/{app_id}.webmanifest", manifest_handler)
     app.router.add_get("/icon/{app_id}.png", icon_handler)
     app.router.add_get("/api/auth/status", api_auth_status)
     app.router.add_post("/api/auth/setup", api_auth_setup)
