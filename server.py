@@ -538,6 +538,9 @@ class TabSession:
             if not frame.get("parentId") and frame.get("url"):
                 self.last_url = frame["url"]
                 await self._broadcast_json({"type": "url", "url": self.last_url})
+        elif method == "Page.loadEventFired":
+            if self.clients:
+                asyncio.create_task(self._refresh_screencast())
 
     async def _broadcast_bytes(self, jpeg: bytes):
         dead = []
@@ -575,6 +578,13 @@ class TabSession:
             return
         self.streaming = False
         await self.send_cdp("Page.stopScreencast")
+
+    async def _refresh_screencast(self):
+        await asyncio.sleep(0.25)
+        if not self.clients or not self.cdp_ws or self.cdp_ws.closed:
+            return
+        await self._stop_screencast()
+        await self._start_screencast()
 
     async def add_client(self, ws: web.WebSocketResponse):
         ok = await self.ensure_open()
