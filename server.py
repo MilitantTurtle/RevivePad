@@ -36,6 +36,7 @@ EXT_LABELS = {
 WEB_DIR = Path(__file__).parent / "web"
 CDP_HTTP = "http://127.0.0.1:9222"
 COOKIE_NAME = "ipd_auth"
+MOBILE_UA = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Mobile Safari/537.36"
 
 _fail_log = {}
 _icon_cache = {}
@@ -353,8 +354,9 @@ class TabSession:
         self.pending = {}
         self.streaming = False
         self.quality = 72
-        self.view_w = VIEW_W
-        self.view_h = VIEW_H
+        self.mobile = bool(app_cfg.get("mobile", False))
+        self.view_w = 768 if self.mobile else VIEW_W
+        self.view_h = 576 if self.mobile else VIEW_H
         self.last_frame = None
         self.last_url = app_cfg.get("url", "")
         self.last_used = time.time()
@@ -400,14 +402,34 @@ class TabSession:
                 self._reader_task.cancel()
             self._reader_task = asyncio.create_task(self._read_loop())
             await self.send_cdp("Page.enable")
+            await self.apply_viewport_and_ua()
+            await self.apply_color_scheme()
+            return True
+
+    async def apply_viewport_and_ua(self):
+        if self.mobile:
+            self.view_w = 768
+            self.view_h = 576
+            await self.send_cdp("Emulation.setUserAgentOverride", {
+                "userAgent": MOBILE_UA,
+                "platform": "Linux armv8l",
+            })
+            await self.send_cdp("Emulation.setDeviceMetricsOverride", {
+                "width": self.view_w,
+                "height": self.view_h,
+                "deviceScaleFactor": 1.5,
+                "mobile": True,
+            })
+        else:
+            self.view_w = VIEW_W
+            self.view_h = VIEW_H
+            await self.send_cdp("Emulation.setUserAgentOverride", {"userAgent": ""})
             await self.send_cdp("Emulation.setDeviceMetricsOverride", {
                 "width": self.view_w,
                 "height": self.view_h,
                 "deviceScaleFactor": 1,
                 "mobile": False,
             })
-            await self.apply_color_scheme()
-            return True
 
     def _dark_mode_enabled(self) -> bool:
         return bool(_load_settings().get("dark_mode", True))
@@ -542,8 +564,8 @@ class TabSession:
         await self.send_cdp("Page.startScreencast", {
             "format": "jpeg",
             "quality": self.quality,
-            "maxWidth": self.view_w,
-            "maxHeight": self.view_h,
+            "maxWidth": VIEW_W,
+            "maxHeight": VIEW_H,
             "everyNthFrame": 1,
         })
 
@@ -567,6 +589,7 @@ class TabSession:
             "w": self.view_w,
             "h": self.view_h,
             "quality": self.quality,
+            "mobile": self.mobile,
             "url": self.last_url,
             "app": self.app_id,
         }))
@@ -640,6 +663,18 @@ class TabSession:
                 dest = _normalize_nav_input(str(msg.get("url", "")), search_tmpl)
                 if dest:
                     await self.send_cdp("Page.navigate", {"url": dest})
+            elif act == "ua":
+                self.mobile = not self.mobile
+                await self.apply_viewport_and_ua()
+                if self.streaming:
+                    await self._stop_screencast()
+                    await self._start_screencast()
+                await self.send_cdp("Page.reload", {"ignoreCache": True})
+                await self._broadcast_json({
+                    "type": "meta", "w": self.view_w, "h": self.view_h,
+                    "quality": self.quality, "mobile": self.mobile,
+                    "url": self.last_url, "app": self.app_id
+                })
             elif act == "quality":
                 q = int(msg.get("quality", 72))
                 self.quality = max(35, min(92, q))
@@ -648,7 +683,8 @@ class TabSession:
                     await self._start_screencast()
                 await self._broadcast_json({
                     "type": "meta", "w": self.view_w, "h": self.view_h,
-                    "quality": self.quality, "url": self.last_url, "app": self.app_id
+                    "quality": self.quality, "mobile": self.mobile,
+                    "url": self.last_url, "app": self.app_id
                 })
 
     async def _history_step(self, delta: int):

@@ -17,6 +17,10 @@ body {
   top: 0;
   right: 0;
   bottom: 0;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-flex-direction: column;
+  flex-direction: column;
 }
 
 .hidden {
@@ -24,11 +28,11 @@ body {
 }
 
 #stage {
-  position: absolute;
-  left: 0;
-  top: 0;
-  right: 0;
-  bottom: 0;
+  position: relative;
+  -webkit-flex: 1 1 auto;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
   display: -webkit-flex;
   display: flex;
   -webkit-align-items: center;
@@ -87,22 +91,20 @@ body {
   display: none;
 }
 
-/* Collapsible TOP keyboard/control dock (top avoids iOS 12 on-screen keyboard overlap) */
+/* Collapsible TOP keyboard/control dock (pushes #stage down so page is never covered) */
 #dock {
-  position: fixed;
-  left: 0;
-  right: 0;
-  top: 0;
+  position: relative;
+  -webkit-flex: 0 0 auto;
+  flex: 0 0 auto;
   z-index: 50;
-  pointer-events: none;
 }
 
 #dock-open {
   display: none;
-  pointer-events: auto;
   position: fixed;
   right: 12px;
   top: 12px;
+  z-index: 60;
   height: 38px;
   padding: 0 16px;
   border-radius: 19px;
@@ -130,56 +132,15 @@ body {
 }
 
 #dock-bar {
-  pointer-events: auto;
-  background: rgba(24, 25, 28, 0.96);
+  background: #18191c;
   border-bottom: 1px solid rgba(255, 255, 255, 0.14);
   padding: 10px 10px 8px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
 }
 
-#tab-strip {
-  display: -webkit-flex;
-  display: flex;
-  -webkit-align-items: center;
-  align-items: center;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  margin-bottom: 7px;
-  padding-bottom: 2px;
-}
-
-.tpill {
-  display: inline-block;
-  height: 30px;
-  line-height: 28px;
-  padding: 0 11px;
-  margin-right: 6px;
-  border-radius: 9px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: #2b2d31;
-  color: #cbd5e1;
-  font-size: 13px;
-  font-weight: 600;
-  text-decoration: none;
-  white-space: nowrap;
-  -webkit-flex: 0 0 auto;
-  flex: 0 0 auto;
-}
-
-.tpill.active {
+.kbtn.on {
   background: #5865f2;
   border-color: #7983f5;
   color: #ffffff;
-}
-
-.tpill .dot {
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #4ade80;
-  margin-right: 6px;
-  vertical-align: middle;
 }
 
 #url-form {

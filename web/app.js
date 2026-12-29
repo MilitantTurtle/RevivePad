@@ -5,6 +5,7 @@
 
   var APP = window.IPD_APP || { id: 'discord', name: 'Discord', toolbar: 0 };
   var TOK_KEY = 'ipd-auth-tok';
+  var stageEl = document.getElementById('stage');
   var canvas = document.getElementById('screen');
   var ctx = canvas.getContext('2d');
   var statusEl = document.getElementById('status');
@@ -18,6 +19,7 @@
   var btnBack = document.getElementById('btn-back');
   var btnFwd = document.getElementById('btn-fwd');
   var btnUrlToggle = document.getElementById('btn-url-toggle');
+  var btnUa = document.getElementById('btn-ua');
   var typeForm = document.getElementById('type-form');
   var typeIn = document.getElementById('type-in');
   var btnInsert = document.getElementById('btn-insert');
@@ -25,7 +27,6 @@
   var btnHome = document.getElementById('btn-home');
   var btnPin = document.getElementById('btn-pin');
   var btnHub = document.getElementById('btn-hub');
-  var tabStrip = document.getElementById('tab-strip');
   var btnQual = document.getElementById('btn-qual');
   var btnLock = document.getElementById('btn-lock');
 
@@ -196,8 +197,8 @@
   }
 
   function fitCanvas() {
-    var sw = window.innerWidth;
-    var sh = window.innerHeight;
+    var sw = stageEl.clientWidth || window.innerWidth;
+    var sh = stageEl.clientHeight || window.innerHeight;
     var scale = Math.min(sw / viewW, sh / viewH);
     canvas.style.width = Math.floor(viewW * scale) + 'px';
     canvas.style.height = Math.floor(viewH * scale) + 'px';
@@ -251,6 +252,10 @@
           if (m.quality) {
             quality = m.quality;
             btnQual.textContent = quality >= 70 ? 'HQ' : 'Fast';
+          }
+          if (typeof m.mobile === 'boolean' && btnUa) {
+            btnUa.textContent = m.mobile ? 'Mobile' : 'Desktop';
+            btnUa.className = m.mobile ? 'kbtn on' : 'kbtn';
           }
           if (m.url && document.activeElement !== urlIn) {
             urlIn.value = m.url;
@@ -400,26 +405,10 @@
     }
   });
 
-  function refreshTabs() {
-    if (!tabStrip) return;
-    apiGet('/api/apps', function (st, d) {
-      if (st !== 200 || !d || !d.apps) return;
-      var h = '';
-      for (var i = 0; i < d.apps.length; i++) {
-        var a = d.apps[i];
-        var cls = 'tpill' + (a.id === APP.id ? ' active' : '');
-        var dot = a.open ? '<span class="dot"></span>' : '';
-        h += '<a class="' + cls + '" href="/app/' + encodeURIComponent(a.id) + '">' + dot + a.name + '</a>';
-      }
-      h += '<a class="tpill" href="/settings">+ Add</a>';
-      tabStrip.innerHTML = h;
-    });
-  }
-
   /* ---- Top iPad keyboard & browser dock ---- */
   dockOpenBtn.addEventListener('click', function () {
     dockEl.className = '';
-    refreshTabs();
+    fitCanvas();
     if (dockOpenBtn.className === 'ready') {
       typeIn.focus();
     }
@@ -430,16 +419,22 @@
     urlIn.blur();
     setTimeout(function () {
       dockEl.className = 'collapsed';
+      fitCanvas();
     }, 350);
   });
 
   btnUrlToggle.addEventListener('click', function () {
     showUrlBar = !showUrlBar;
     urlForm.className = showUrlBar ? '' : 'hidden';
+    fitCanvas();
     if (showUrlBar) {
       urlIn.focus();
       urlIn.select();
     }
+  });
+
+  btnUa.addEventListener('click', function () {
+    sendMsg({ type: 'nav', action: 'ua' });
   });
 
   urlForm.addEventListener('submit', function (e) {
@@ -448,7 +443,7 @@
     if (!dest) return;
     sendMsg({ type: 'nav', action: 'goto', url: dest });
     urlIn.blur();
-    setTimeout(function () { dockEl.className = 'collapsed'; }, 350);
+    setTimeout(function () { dockEl.className = 'collapsed'; fitCanvas(); }, 350);
   });
 
   btnBack.addEventListener('click', function () { sendMsg({ type: 'nav', action: 'back' }); });
@@ -465,7 +460,6 @@
       list.push({ name: name, url: curUrl, color: '#2563EB', glyph: name.charAt(0).toUpperCase(), toolbar: true, keep_alive: false });
       apiPost('/api/settings', { apps: list }, function (st2) {
         if (st2 === 200) {
-          refreshTabs();
           setStatus('Pinned "' + name + '" as PWA tab', false);
           setTimeout(function () { setStatus('', true); }, 2200);
         }
