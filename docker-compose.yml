@@ -1,0 +1,17 @@
+services:
+  ipad-discord:
+    build: .
+    container_name: ipad-discord
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8690}:8690"
+    shm_size: "512m"
+    mem_limit: "${MEM_LIMIT:-1400m}"
+    volumes:
+      - ./data:/data
+    environment:
+      - DISPLAY=:99
+      - VIEW_WIDTH=${VIEW_WIDTH:-1024}
+      - VIEW_HEIGHT=${VIEW_HEIGHT:-768}
+      - PORT=8690
+      - ENABLE_EXTENSIONS=${ENABLE_EXTENSIONS:-1}

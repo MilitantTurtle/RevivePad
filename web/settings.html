@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Web Hub Settings">
+<meta name="theme-color" content="#18191c">
+<title>Settings — iPad Web Hub</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #18191c; color: #eef2f6;
+    font-family: -apple-system, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-text-size-adjust: 100%; }
+  .hidden { display: none !important; }
+  .wrap { max-width: 780px; margin: 0 auto; padding: 24px 16px 60px; box-sizing: border-box; }
+  .top { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
+    -webkit-justify-content: space-between; justify-content: space-between; margin-bottom: 18px; }
+  .top h1 { margin: 0; font-size: 24px; font-weight: 700; }
+  .btn { display: inline-block; height: 36px; line-height: 36px; padding: 0 14px; border-radius: 10px;
+    border: 1px solid rgba(255,255,255,.14); background: #2b2d31; color: #eef2f6;
+    font-size: 14px; font-weight: 600; font-family: inherit; text-decoration: none; cursor: pointer;
+    box-sizing: border-box; vertical-align: middle; }
+  .btn.primary { background: #5865f2; border-color: #5865f2; color: #fff; }
+  .btn.danger { background: #7f1d1d; border-color: #991b1b; color: #fecaca; }
+  .btn.sm { height: 30px; line-height: 28px; padding: 0 10px; font-size: 12.5px; border-radius: 8px; }
+  .btn + .btn { margin-left: 6px; }
+  .card { background: #232428; border: 1px solid rgba(255,255,255,.1); border-radius: 16px;
+    padding: 16px 18px; margin-bottom: 16px; }
+  .card h2 { margin: 0 0 10px; font-size: 17px; font-weight: 700; }
+  .sub { margin: 0 0 12px; font-size: 13px; color: rgba(238,242,246,.65); line-height: 1.45; }
+  .stats { display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap;
+    -webkit-align-items: center; align-items: center; margin-bottom: 12px; }
+  .pill { display: inline-block; padding: 5px 11px; margin: 0 8px 6px 0; border-radius: 10px;
+    background: #18191c; border: 1px solid rgba(255,255,255,.1); font-size: 13px; color: #cbd5e1; }
+  .pill b { color: #fff; }
+  .row { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
+    -webkit-flex-wrap: wrap; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid rgba(255,255,255,.07); }
+  .row:first-of-type { border-top: 0; }
+  .row-main { -webkit-flex: 1 1 220px; flex: 1 1 220px; min-width: 0; margin-right: 10px; }
+  .row-title { font-size: 15px; font-weight: 600; }
+  .row-meta { font-size: 12.5px; color: rgba(238,242,246,.6); word-break: break-all; margin-top: 2px; }
+  .swatch { display: inline-block; width: 26px; height: 26px; line-height: 26px; text-align: center;
+    border-radius: 7px; font-weight: 700; font-size: 13px; color: #fff; margin-right: 10px; vertical-align: middle; }
+  .field { margin-bottom: 10px; }
+  .field label { display: block; font-size: 13px; color: rgba(238,242,246,.75); margin-bottom: 4px; }
+  .inp { width: 100%; height: 40px; padding: 0 12px; border-radius: 10px;
+    border: 1px solid rgba(255,255,255,.16); background: #111214; color: #fff;
+    font-size: 16px; font-family: inherit; box-sizing: border-box; -webkit-appearance: none; }
+  .inp:focus { outline: none; border-color: #5865f2; }
+  .inline { display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; margin: 0 -5px; }
+  .col { -webkit-flex: 1 1 160px; flex: 1 1 160px; padding: 0 5px; box-sizing: border-box; }
+  .col.narrow { -webkit-flex: 0 0 96px; flex: 0 0 96px; }
+  .chk { display: inline-block; margin: 6px 14px 6px 0; font-size: 14px; color: rgba(238,242,246,.88); cursor: pointer; }
+  .chk input { width: 17px; height: 17px; vertical-align: middle; margin: 0 6px 2px 0; }
+  .toast { position: fixed; left: 50%; bottom: 18px; -webkit-transform: translateX(-50%); transform: translateX(-50%);
+    padding: 9px 16px; border-radius: 12px; background: #111214; border: 1px solid rgba(255,255,255,.18);
+    color: #fff; font-size: 14px; z-index: 300; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+  /* Auth modal */
+  #auth { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 200; background: rgba(15,16,19,.92);
+    display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
+    -webkit-justify-content: center; justify-content: center; padding: 18px; }
+  #auth-card { width: 340px; max-width: 100%; background: #232428; border: 1px solid rgba(255,255,255,.12);
+    border-radius: 18px; padding: 22px; text-align: center; box-sizing: border-box; }
+  #auth-card h2 { margin: 0 0 8px; font-size: 20px; }
+  #auth-err { min-height: 18px; margin-top: 8px; font-size: 13px; color: #f87171; }
+</style>
+</head>
+<body>
+<div id="content" class="wrap hidden">
+  <div class="top">
+    <h1>Web Hub Settings</h1>
+    <div>
+      <a class="btn" href="/">&larr; Hub</a>
+    </div>
+  </div>
+
+  <!-- Chromium & RAM Control -->
+  <div class="card">
+    <h2>Chromium Status</h2>
+    <div id="sys-stats" class="stats"></div>
+    <div>
+      <button id="btn-close-idle" class="btn" type="button">Close Idle Tabs</button>
+      <button id="btn-restart" class="btn danger" type="button">Restart Chromium</button>
+    </div>
+  </div>
+
+  <!-- Extensions -->
+  <div class="card">
+    <h2>Chromium Extensions</h2>
+    <p class="sub">Extensions apply to all apps &amp; tabs. Toggle built-in extensions below, install more via Chrome Web Store URL / ID / <code>.zip</code>, or install directly from <code>chromewebstore.google.com</code> inside the Browser app.</p>
+    <div id="ext-list"></div>
+    <div style="margin:10px 0 14px">
+      <button id="btn-save-ext" class="btn primary" type="button">Save &amp; Apply Extensions</button>
+    </div>
+    <form id="ext-add-form" style="padding-top:12px;border-top:1px solid rgba(255,255,255,.08)">
+      <div class="field">
+        <label for="ext-src">Install extension (Chrome Web Store URL, 32-letter ID, or direct .zip URL)</label>
+        <div class="inline">
+          <div class="col"><input id="ext-src" class="inp" type="text" placeholder="https://chromewebstore.google.com/detail/... or .zip URL" required></div>
+          <div class="col narrow" style="-webkit-flex:0 0 110px;flex:0 0 110px"><button id="ext-add-btn" class="btn primary" type="submit" style="width:100%;height:40px;line-height:40px">Install</button></div>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <!-- PWA Apps -->
+  <div class="card">
+    <h2>PWA Sites &amp; Apps</h2>
+    <p class="sub">Each app gets its own <code>/app/&lt;id&gt;</code> URL and Home Screen icon. Turn off <b>Keep Alive</b> for shopping/browsing sites so they auto-close when idle.</p>
+    <div id="app-list"></div>
+  </div>
+
+  <!-- Add New App -->
+  <div class="card">
+    <h2>Add PWA Site</h2>
+    <form id="add-form">
+      <div class="inline">
+        <div class="col field">
+          <label for="add-name">Name</label>
+          <input id="add-name" class="inp" type="text" placeholder="e.g. Reddit" required>
+        </div>
+        <div class="col field">
+          <label for="add-url">URL</label>
+          <input id="add-url" class="inp" type="text" placeholder="https://www.reddit.com" required>
+        </div>
+      </div>
+      <div class="inline">
+        <div class="col narrow field">
+          <label for="add-color">Color</label>
+          <input id="add-color" class="inp" type="text" value="#FF4500" placeholder="#5865F2">
+        </div>
+        <div class="col narrow field">
+          <label for="add-glyph">Letter</label>
+          <input id="add-glyph" class="inp" type="text" maxlength="1" placeholder="R">
+        </div>
+        <div class="col field" style="padding-top:22px">
+          <label class="chk"><input id="add-toolbar" type="checkbox" checked> Show URL bar</label>
+          <label class="chk"><input id="add-keep" type="checkbox"> Keep alive</label>
+        </div>
+      </div>
+      <button class="btn primary" type="submit">Add Site</button>
+    </form>
+  </div>
+
+  <!-- General Behavior -->
+  <div class="card">
+    <h2>Memory &amp; Search</h2>
+    <form id="gen-form">
+      <div class="inline">
+        <div class="col narrow field" style="-webkit-flex:0 0 180px;flex:0 0 180px">
+          <label for="gen-idle">Auto-close idle tabs (min)</label>
+          <input id="gen-idle" class="inp" type="number" min="2" max="1440" value="15">
+        </div>
+        <div class="col field">
+          <label for="gen-search">Search URL (<code>{q}</code> = query)</label>
+          <input id="gen-search" class="inp" type="text" value="https://duckduckgo.com/?q={q}">
+        </div>
+      </div>
+      <div class="field">
+        <label class="chk"><input id="gen-dark" type="checkbox" checked> Prefer dark mode on websites (<code>prefers-color-scheme: dark</code>)</label>
+      </div>
+      <button class="btn primary" type="submit">Save General Settings</button>
+    </form>
+  </div>
+
+  <!-- Passcode -->
+  <div class="card">
+    <h2>Change Passcode</h2>
+    <form id="pw-form">
+      <div class="inline">
+        <div class="col field">
+          <label for="pw-cur">Current passcode</label>
+          <input id="pw-cur" class="inp" type="password" required>
+        </div>
+        <div class="col field">
+          <label for="pw-new">New passcode (4+ chars)</label>
+          <input id="pw-new" class="inp" type="password" required>
+        </div>
+      </div>
+      <button class="btn" type="submit">Update Passcode</button>
+    </form>
+  </div>
+</div>
+
+<div id="auth" class="hidden">
+  <form id="auth-card">
+    <h2>Unlock Settings</h2>
+    <p class="sub">Enter your Web Hub passcode.</p>
+    <input id="auth-pw" class="inp" type="password" placeholder="Passcode" required style="margin-bottom:12px">
+    <button id="auth-go" class="btn primary" type="submit" style="width:100%;height:44px;line-height:44px">Unlock</button>
+    <div id="auth-err"></div>
+  </form>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script>
+(function () {
+  'use strict';
+  var TOK_KEY = 'ipd-auth-tok';
+  var state = { apps: [], extensions: [], idle_tab_minutes: 15, search_url: '' };
+
+  function readTok() {
+    try { return sessionStorage.getItem(TOK_KEY) || localStorage.getItem(TOK_KEY) || ''; } catch (e) { return ''; }
+  }
+  function saveTok(tok) {
+    try { localStorage.setItem(TOK_KEY, tok); } catch (e) {}
+  }
+  function toast(msg) {
+    var el = document.getElementById('toast');
+    el.textContent = msg;
+    el.className = 'toast';
+    setTimeout(function () { el.className = 'toast hidden'; }, 2800);
+  }
+  function req(method, url, body, cb) {
+    var x = new XMLHttpRequest();
+    x.open(method, url);
+    x.timeout = 15000;
+    var tok = readTok();
+    if (tok) x.setRequestHeader('X-IPD-Auth', tok);
+    if (body !== null) x.setRequestHeader('Content-Type', 'application/json');
+    x.onload = function () {
+      var d = null;
+      try { d = JSON.parse(x.responseText); } catch (e) {}
+      cb(x.status, d);
+    };
+    x.onerror = x.ontimeout = function () { cb(0, null); };
+    x.send(body !== null ? JSON.stringify(body) : null);
+  }
+  function esc(s) {
+    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function render() {
+    var sys = state.system || {};
+    var ramTxt = sys.ram_used_mb != null ? (sys.ram_used_mb + ' MB' + (sys.ram_limit_mb ? (' / ' + sys.ram_limit_mb + ' MB') : '')) : 'n/a';
+    document.getElementById('sys-stats').innerHTML =
+      '<span class="pill">Container RAM: <b>' + esc(ramTxt) + '</b></span>' +
+      '<span class="pill">Chromium Tabs: <b>' + esc(sys.chromium_pages || 0) + '</b></span>';
+
+    /* Extensions */
+    var eh = '';
+    for (var i = 0; i < state.extensions.length; i++) {
+      var ex = state.extensions[i];
+      eh += '<div class="row">' +
+        '<div class="row-main"><div class="row-title">' + esc(ex.name) + '</div>' +
+        '<div class="row-meta">ID: ' + esc(ex.id) + (ex.version ? (' &middot; v' + esc(ex.version)) : '') + (ex.custom ? ' &middot; User installed' : ' &middot; Built-in') + '</div></div>' +
+        '<div>' +
+          '<label class="chk"><input type="checkbox" data-ext="' + esc(ex.id) + '"' + (ex.enabled ? ' checked' : '') + '> Enabled</label>' +
+          (ex.custom ? ('<button class="btn sm danger" data-rmext="' + esc(ex.id) + '" type="button">Remove</button>') : '') +
+        '</div>' +
+        '</div>';
+    }
+    document.getElementById('ext-list').innerHTML = eh || '<div class="sub">No extensions installed.</div>';
+
+    var rmExts = document.querySelectorAll('[data-rmext]');
+    for (var r = 0; r < rmExts.length; r++) {
+      (function (b) {
+        b.addEventListener('click', function () {
+          req('POST', '/api/extensions/' + encodeURIComponent(b.getAttribute('data-rmext')) + '/remove', {}, function (st, d) {
+            if (st === 200 && d && d.ok) {
+              req('POST', '/api/chromium/restart', {}, function () {
+                toast('Extension removed — restarting Chromium...');
+                setTimeout(loadAll, 2500);
+              });
+            } else {
+              toast((d && d.error) ? d.error : 'Could not remove extension');
+            }
+          });
+        });
+      })(rmExts[r]);
+    }
+
+    /* Apps */
+    var ah = '';
+    for (var j = 0; j < state.apps.length; j++) {
+      var a = state.apps[j];
+      var badges = (a.open ? 'Open' : 'Idle') + (a.keep_alive ? ' &middot; Keep Alive' : ' &middot; Auto-close') + (a.toolbar ? ' &middot; URL Bar' : '');
+      ah += '<div class="row">' +
+        '<div class="row-main">' +
+          '<div class="row-title"><span class="swatch" style="background:' + esc(a.color) + '">' + esc(a.glyph || a.name.charAt(0)) + '</span>' + esc(a.name) + '</div>' +
+          '<div class="row-meta">' + esc(a.url) + ' &middot; ' + badges + '</div>' +
+        '</div>' +
+        '<div>' +
+          '<a class="btn sm" href="/app/' + encodeURIComponent(a.id) + '">Open</a>' +
+          (a.open ? ('<button class="btn sm" data-close="' + esc(a.id) + '" type="button">Close Tab</button>') : '') +
+          '<button class="btn sm danger" data-del="' + j + '" type="button">Remove</button>' +
+        '</div>' +
+      '</div>';
+    }
+    document.getElementById('app-list').innerHTML = ah;
+
+    var closeBtns = document.querySelectorAll('[data-close]');
+    for (var c = 0; c < closeBtns.length; c++) {
+      (function (b) {
+        b.addEventListener('click', function () {
+          req('POST', '/api/tabs/' + encodeURIComponent(b.getAttribute('data-close')) + '/close', {}, function () {
+            toast('Tab closed');
+            loadAll();
+          });
+        });
+      })(closeBtns[c]);
+    }
+    var delBtns = document.querySelectorAll('[data-del]');
+    for (var d = 0; d < delBtns.length; d++) {
+      (function (b) {
+        b.addEventListener('click', function () {
+          if (state.apps.length <= 1) { toast('Keep at least one app'); return; }
+          var idx = parseInt(b.getAttribute('data-del'), 10);
+          state.apps.splice(idx, 1);
+          req('POST', '/api/settings', { apps: state.apps }, function (st) {
+            if (st === 200) { toast('App removed'); loadAll(); }
+          });
+        });
+      })(delBtns[d]);
+    }
+
+    document.getElementById('gen-idle').value = state.idle_tab_minutes;
+    document.getElementById('gen-search').value = state.search_url;
+    document.getElementById('gen-dark').checked = (state.dark_mode !== false);
+  }
+
+  function loadAll() {
+    req('GET', '/api/settings', null, function (st, d) {
+      if (st === 401) {
+        document.getElementById('content').className = 'wrap hidden';
+        document.getElementById('auth').className = '';
+        return;
+      }
+      if (st === 200 && d && d.ok) {
+        state = d;
+        document.getElementById('auth').className = 'hidden';
+        document.getElementById('content').className = 'wrap';
+        render();
+      }
+    });
+  }
+
+  document.getElementById('auth-card').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var pw = document.getElementById('auth-pw');
+    var err = document.getElementById('auth-err');
+    req('POST', '/api/auth/login', { pin: pw.value, remember: true }, function (st, d) {
+      if (st === 200 && d && d.ok) {
+        pw.blur();
+        setTimeout(function () {
+          saveTok(d.token || '');
+          pw.value = '';
+          err.textContent = '';
+          loadAll();
+        }, 400);
+      } else {
+        err.textContent = (d && d.error) ? d.error : 'Wrong passcode';
+        pw.value = '';
+      }
+    });
+  });
+
+  document.getElementById('btn-close-idle').addEventListener('click', function () {
+    req('POST', '/api/tabs/close-idle', {}, function (st, d) {
+      toast('Closed ' + (d ? d.closed : 0) + ' idle tab(s)');
+      loadAll();
+    });
+  });
+
+  document.getElementById('btn-restart').addEventListener('click', function () {
+    req('POST', '/api/chromium/restart', {}, function () {
+      toast('Restarting Chromium...');
+      setTimeout(loadAll, 2500);
+    });
+  });
+
+  document.getElementById('btn-save-ext').addEventListener('click', function () {
+    var boxes = document.querySelectorAll('[data-ext]');
+    var map = {};
+    for (var i = 0; i < boxes.length; i++) {
+      map[boxes[i].getAttribute('data-ext')] = !!boxes[i].checked;
+    }
+    req('POST', '/api/settings', { extensions: map }, function (st, d) {
+      if (st === 200 && d && d.ok) {
+        if (d.restart_needed) {
+          req('POST', '/api/chromium/restart', {}, function () {
+            toast('Extensions saved — restarting Chromium...');
+            setTimeout(loadAll, 2500);
+          });
+        } else {
+          toast('No extension changes');
+        }
+      }
+    });
+  });
+
+  document.getElementById('ext-add-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var inp = document.getElementById('ext-src');
+    var btn = document.getElementById('ext-add-btn');
+    var src = (inp.value || '').trim();
+    if (!src) return;
+    btn.disabled = true;
+    btn.textContent = '...';
+    req('POST', '/api/extensions/install', { source: src }, function (st, d) {
+      btn.disabled = false;
+      btn.textContent = 'Install';
+      if (st === 200 && d && d.ok) {
+        inp.value = '';
+        req('POST', '/api/chromium/restart', {}, function () {
+          toast('Installed ' + (d.name || d.id) + ' — restarting Chromium...');
+          setTimeout(loadAll, 2500);
+        });
+      } else {
+        toast((d && d.error) ? d.error : 'Install failed');
+      }
+    });
+  });
+
+  document.getElementById('add-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var name = document.getElementById('add-name').value.trim();
+    var url = document.getElementById('add-url').value.trim();
+    var color = document.getElementById('add-color').value.trim() || '#5865F2';
+    var glyph = document.getElementById('add-glyph').value.trim() || name.charAt(0);
+    var toolbar = !!document.getElementById('add-toolbar').checked;
+    var keep = !!document.getElementById('add-keep').checked;
+    if (!name || !url) return;
+    state.apps.push({ name: name, url: url, color: color, glyph: glyph, toolbar: toolbar, keep_alive: keep });
+    req('POST', '/api/settings', { apps: state.apps }, function (st) {
+      if (st === 200) {
+        document.getElementById('add-name').value = '';
+        document.getElementById('add-url').value = '';
+        document.getElementById('add-glyph').value = '';
+        toast('Added ' + name);
+        loadAll();
+      }
+    });
+  });
+
+  document.getElementById('gen-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    req('POST', '/api/settings', {
+      idle_tab_minutes: parseInt(document.getElementById('gen-idle').value, 10) || 15,
+      search_url: document.getElementById('gen-search').value.trim(),
+      dark_mode: !!document.getElementById('gen-dark').checked
+    }, function (st) {
+      if (st === 200) { toast('General settings saved'); loadAll(); }
+    });
+  });
+
+  document.getElementById('pw-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var c = document.getElementById('pw-cur');
+    var n = document.getElementById('pw-new');
+    req('POST', '/api/auth/change', { current: c.value, new_pin: n.value }, function (st, d) {
+      if (st === 200 && d && d.ok) {
+        saveTok(d.token || '');
+        c.value = '';
+        n.value = '';
+        toast('Passcode updated');
+      } else {
+        toast((d && d.error) ? d.error : 'Could not update passcode');
+      }
+    });
+  });
+
+  loadAll();
+})();
+</script>
+</body>
+</html>

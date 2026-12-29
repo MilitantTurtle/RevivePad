@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="__APP_TITLE__">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="__APP_COLOR__">
+<link rel="apple-touch-icon" href="__APP_ICON__">
+<link rel="icon" type="image/png" sizes="180x180" href="__APP_ICON__">
+<title>__APP_TITLE__</title>
+<link rel="stylesheet" href="/static/style.css?v=3">
+<script>window.IPD_APP = { id: "__APP_ID__", name: "__APP_TITLE__", toolbar: __APP_TOOLBAR__ };</script>
+</head>
+<body>
+<div id="stage">
+  <canvas id="screen" width="1024" height="768"></canvas>
+  <div id="ring"></div>
+  <div id="status">Connecting...</div>
+</div>
+
+<div id="dock" class="collapsed">
+  <button id="dock-open" type="button" title="Show controls & keyboard">Controls</button>
+  <div id="dock-bar">
+    <form id="url-form" class="hidden" autocomplete="off">
+      <button id="btn-back" class="ubtn" type="button" title="Back">&larr;</button>
+      <button id="btn-fwd" class="ubtn" type="button" title="Forward">&rarr;</button>
+      <input id="url-in" type="text" placeholder="Enter URL or search..." autocomplete="off" autocorrect="off" autocapitalize="none">
+      <button id="btn-go" class="ubtn primary" type="submit">Go</button>
+    </form>
+    <form id="type-form" autocomplete="off">
+      <input id="type-in" type="text" placeholder="Type text or message..." autocomplete="off" autocorrect="on" autocapitalize="sentences">
+      <button id="btn-insert" type="button" title="Insert text without pressing Enter">Type</button>
+      <button id="btn-send" type="submit" title="Insert text and press Enter">Send</button>
+    </form>
+    <div id="dock-keys">
+      <button class="kbtn" data-key="Backspace" data-vk="8" type="button">Bksp</button>
+      <button class="kbtn" data-key="Tab" data-vk="9" type="button">Tab</button>
+      <button class="kbtn" data-key="Enter" data-vk="13" type="button">Enter</button>
+      <button class="kbtn" data-key="Escape" data-vk="27" type="button">Esc</button>
+      <button id="btn-url-toggle" class="kbtn" type="button" title="Show/hide address bar">URL</button>
+      <button id="btn-reload" class="kbtn" type="button" title="Reload page">Reload</button>
+      <button id="btn-home" class="kbtn" type="button" title="App home">Home</button>
+      <button id="btn-hub" class="kbtn" type="button" title="All apps">Hub</button>
+      <button id="btn-qual" class="kbtn" type="button" title="Toggle image quality">HQ</button>
+      <button id="btn-lock" class="kbtn" type="button" title="Lock viewer">Lock</button>
+      <button id="dock-close" class="kbtn" type="button" title="Hide bar">Hide</button>
+    </div>
+  </div>
+</div>
+
+<div id="auth" class="hidden">
+  <form id="auth-card" autocomplete="on">
+    <div id="auth-ic">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="5" y="10.5" width="14" height="10" rx="2"></rect>
+        <path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"></path>
+      </svg>
+    </div>
+    <h2 id="auth-title">Web Hub is locked</h2>
+    <p id="auth-sub">Enter your passcode to unlock this device.</p>
+    <input id="auth-pw" type="password" placeholder="Passcode" autocomplete="current-password" required>
+    <input id="auth-pw2" class="hidden" type="password" placeholder="Confirm passcode" autocomplete="new-password">
+    <label id="auth-rem"><input id="auth-chk" type="checkbox" checked> Remember on this device</label>
+    <button id="auth-go" type="submit">Unlock</button>
+    <div id="auth-err"></div>
+  </form>
+</div>
+
+<script src="/static/app.js?v=3"></script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+{
+  "idle_tab_minutes": 15,
+  "search_url": "https://duckduckgo.com/?q={q}",
+  "apps": [
+    {
+      "id": "discord",
+      "name": "Discord",
+      "url": "https://discord.com/app",
+      "color": "#5865F2",
+      "glyph": "D",
+      "toolbar": false,
+      "keep_alive": true
+    },
+    {
+      "id": "browser",
+      "name": "Browser",
+      "url": "https://duckduckgo.com",
+      "color": "#2563EB",
+      "glyph": "W",
+      "toolbar": true,
+      "keep_alive": false
+    },
+    {
+      "id": "ebay",
+      "name": "eBay",
+      "url": "https://www.ebay.com",
+      "color": "#E53238",
+      "glyph": "e",
+      "toolbar": true,
+      "keep_alive": false
+    },
+    {
+      "id": "amazon",
+      "name": "Amazon",
+      "url": "https://www.amazon.com",
+      "color": "#FF9900",
+      "glyph": "a",
+      "toolbar": true,
+      "keep_alive": false
+    }
+  ]
+}

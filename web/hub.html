@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Web Hub">
+<meta name="theme-color" content="#1e1f22">
+<link rel="apple-touch-icon" href="/icon/hub.png">
+<title>iPad Web Hub</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #18191c; color: #eef2f6;
+    font-family: -apple-system, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-text-size-adjust: 100%; }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 34px 20px 40px; }
+  .top { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
+    -webkit-justify-content: space-between; justify-content: space-between; margin-bottom: 6px; }
+  h1 { margin: 0; font-size: 26px; font-weight: 700; }
+  .sbtn { display: inline-block; height: 36px; line-height: 36px; padding: 0 14px; border-radius: 10px;
+    border: 1px solid rgba(255,255,255,.14); background: #2b2d31; color: #eef2f6;
+    font-size: 14px; font-weight: 600; text-decoration: none; }
+  .sub { margin: 0 0 24px; color: rgba(238,242,246,.65); font-size: 14.5px; line-height: 1.45; }
+  .grid { display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; margin: -8px; }
+  .card { width: 156px; margin: 8px; padding: 18px 14px 16px; border-radius: 18px;
+    background: #232428; border: 1px solid rgba(255,255,255,.1); text-decoration: none; color: inherit;
+    text-align: center; box-sizing: border-box; display: block; }
+  .card:active { background: #2d2f36; }
+  .ic { width: 64px; height: 64px; border-radius: 15px; margin: 0 auto 12px; display: block; }
+  .nm { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+  .st { font-size: 12px; color: rgba(238,242,246,.55); }
+  .st.on { color: #4ade80; }
+  .tip { margin-top: 26px; padding: 14px 16px; border-radius: 14px; background: #232428;
+    border: 1px solid rgba(255,255,255,.08); font-size: 13.5px; color: rgba(238,242,246,.72); line-height: 1.5; }
+  .tip b { color: #eef2f6; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>iPad Web Hub</h1>
+    <a class="sbtn" href="/settings">Settings</a>
+  </div>
+  <p class="sub">Modern Chromium tabs streamed from your server (uBlock Origin Lite + SponsorBlock available in Settings). Idle tabs auto-close to save RAM.</p>
+  <div id="grid" class="grid">Loading apps...</div>
+  <div class="tip">
+    <b>Separate Home Screen icons:</b> Open any app above in Safari, then tap <b>Share &rarr; Add to Home Screen</b>. Each app gets its own icon, full-screen window, and dedicated tab.
+  </div>
+</div>
+<script>
+(function () {
+  'use strict';
+  var x = new XMLHttpRequest();
+  x.open('GET', '/api/apps');
+  x.onload = function () {
+    var d = null;
+    try { d = JSON.parse(x.responseText); } catch (e) {}
+    var g = document.getElementById('grid');
+    if (!d || !d.apps) { g.textContent = 'Could not load apps.'; return; }
+    var html = '';
+    for (var i = 0; i < d.apps.length; i++) {
+      var a = d.apps[i];
+      var st = a.open ? '<div class="st on">Tab open</div>' : '<div class="st">Opens on demand</div>';
+      html += '<a class="card" href="/app/' + encodeURIComponent(a.id) + '">' +
+        '<img class="ic" src="/icon/' + encodeURIComponent(a.id) + '.png" alt="">' +
+        '<div class="nm">' + a.name + '</div>' + st + '</a>';
+    }
+    g.innerHTML = html;
+  };
+  x.send();
+})();
+</script>
+</body>
+</html>
