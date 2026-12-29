@@ -21,6 +21,15 @@
       "keep_alive": false
     },
     {
+      "id": "youtube",
+      "name": "YouTube",
+      "url": "https://www.youtube.com",
+      "color": "#FF0000",
+      "glyph": "Y",
+      "toolbar": true,
+      "keep_alive": false
+    },
+    {
       "id": "ebay",
       "name": "eBay",
       "url": "https://www.ebay.com",

@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="__APP_ICON__">
 <link rel="icon" type="image/png" sizes="180x180" href="__APP_ICON__">
 <title>__APP_TITLE__</title>
-<link rel="stylesheet" href="/static/style.css?v=3">
+<link rel="stylesheet" href="/static/style.css?v=4">
 <script>window.IPD_APP = { id: "__APP_ID__", name: "__APP_TITLE__", toolbar: __APP_TOOLBAR__ };</script>
 </head>
 <body>
@@ -25,6 +25,7 @@
 <div id="dock" class="collapsed">
   <button id="dock-open" type="button" title="Show controls & keyboard">Controls</button>
   <div id="dock-bar">
+    <div id="tab-strip"></div>
     <form id="url-form" class="hidden" autocomplete="off">
       <button id="btn-back" class="ubtn" type="button" title="Back">&larr;</button>
       <button id="btn-fwd" class="ubtn" type="button" title="Forward">&rarr;</button>
@@ -44,6 +45,7 @@
       <button id="btn-url-toggle" class="kbtn" type="button" title="Show/hide address bar">URL</button>
       <button id="btn-reload" class="kbtn" type="button" title="Reload page">Reload</button>
       <button id="btn-home" class="kbtn" type="button" title="App home">Home</button>
+      <button id="btn-pin" class="kbtn" type="button" title="Pin current page as a new PWA tab">+ Pin</button>
       <button id="btn-hub" class="kbtn" type="button" title="All apps">Hub</button>
       <button id="btn-qual" class="kbtn" type="button" title="Toggle image quality">HQ</button>
       <button id="btn-lock" class="kbtn" type="button" title="Lock viewer">Lock</button>
@@ -70,6 +72,6 @@
   </form>
 </div>
 
-<script src="/static/app.js?v=3"></script>
+<script src="/static/app.js?v=4"></script>
 </body>
 </html>

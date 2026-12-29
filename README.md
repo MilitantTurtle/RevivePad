@@ -1,6 +1,6 @@
 # RevivePad
 
-Bring modern web apps (**Discord, eBay, Amazon, Reddit, general browsing**) back to older iPads and iPhones stuck on **iOS 12** — without jailbreak tweaks, third-party Discord tokens, or heavy cloud browsers.
+Bring modern web apps (**Discord, YouTube, eBay, Amazon, Reddit, general browsing**) back to older iPads and iPhones stuck on **iOS 12** — without jailbreak tweaks, third-party Discord tokens, or heavy cloud browsers.
 
 RevivePad runs **one lightweight Dockerized Chromium instance** on your home server (or Raspberry Pi / mini PC / laptop) and streams individual tabs to Safari 12+ as full-screen Home Screen PWAs over WebSocket.
 
@@ -46,8 +46,9 @@ docker compose up -d --build
 
 1. Open `http://<your-server-ip>:8690` in Safari on your iPad (or on a PC browser first if you prefer typing logins with a physical keyboard).
 2. Set your passcode on the first-run screen.
-3. Tap any app tile (or open `/app/discord`, `/app/browser`, `/app/ebay`, `/app/amazon`).
-4. To create a standalone Home Screen app for any site, open its `/app/<id>` page in Safari and tap **Share → Add to Home Screen**.
+3. Tap any app tile (or open `/app/discord`, `/app/browser`, `/app/youtube`, `/app/ebay`, `/app/amazon`).
+4. Add more PWA tabs anytime via **`+ Add PWA`** on the Hub, **`+ Pin`** in the viewer's top dock (saves the current page as a new PWA tab), or `/settings`.
+5. To create a standalone Home Screen app for any site, open its `/app/<id>` page in Safari and tap **Share → Add to Home Screen**.
 
 ---
 

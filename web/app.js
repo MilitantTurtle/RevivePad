@@ -23,7 +23,9 @@
   var btnInsert = document.getElementById('btn-insert');
   var btnReload = document.getElementById('btn-reload');
   var btnHome = document.getElementById('btn-home');
+  var btnPin = document.getElementById('btn-pin');
   var btnHub = document.getElementById('btn-hub');
+  var tabStrip = document.getElementById('tab-strip');
   var btnQual = document.getElementById('btn-qual');
   var btnLock = document.getElementById('btn-lock');
 
@@ -398,9 +400,26 @@
     }
   });
 
+  function refreshTabs() {
+    if (!tabStrip) return;
+    apiGet('/api/apps', function (st, d) {
+      if (st !== 200 || !d || !d.apps) return;
+      var h = '';
+      for (var i = 0; i < d.apps.length; i++) {
+        var a = d.apps[i];
+        var cls = 'tpill' + (a.id === APP.id ? ' active' : '');
+        var dot = a.open ? '<span class="dot"></span>' : '';
+        h += '<a class="' + cls + '" href="/app/' + encodeURIComponent(a.id) + '">' + dot + a.name + '</a>';
+      }
+      h += '<a class="tpill" href="/settings">+ Add</a>';
+      tabStrip.innerHTML = h;
+    });
+  }
+
   /* ---- Top iPad keyboard & browser dock ---- */
   dockOpenBtn.addEventListener('click', function () {
     dockEl.className = '';
+    refreshTabs();
     if (dockOpenBtn.className === 'ready') {
       typeIn.focus();
     }
@@ -435,6 +454,24 @@
   btnBack.addEventListener('click', function () { sendMsg({ type: 'nav', action: 'back' }); });
   btnFwd.addEventListener('click', function () { sendMsg({ type: 'nav', action: 'forward' }); });
   btnHome.addEventListener('click', function () { sendMsg({ type: 'nav', action: 'home' }); });
+  btnPin.addEventListener('click', function () {
+    var curUrl = (urlIn.value || '').trim();
+    if (!curUrl || curUrl === 'about:blank') return;
+    var name = window.prompt('Name for this new PWA tab:', curUrl.replace(/^https?:\/\/(www\.)?/i, '').split('/')[0]);
+    if (!name) return;
+    apiGet('/api/settings', function (st, d) {
+      if (st !== 200 || !d || !d.apps) return;
+      var list = d.apps.slice();
+      list.push({ name: name, url: curUrl, color: '#2563EB', glyph: name.charAt(0).toUpperCase(), toolbar: true, keep_alive: false });
+      apiPost('/api/settings', { apps: list }, function (st2) {
+        if (st2 === 200) {
+          refreshTabs();
+          setStatus('Pinned "' + name + '" as PWA tab', false);
+          setTimeout(function () { setStatus('', true); }, 2200);
+        }
+      });
+    });
+  });
   btnHub.addEventListener('click', function () { location.href = '/'; });
 
   function sendTyped(withEnter) {

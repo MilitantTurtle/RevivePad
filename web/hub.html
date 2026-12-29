@@ -6,69 +6,227 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Web Hub">
+<meta name="apple-mobile-web-app-title" content="RevivePad">
 <meta name="theme-color" content="#1e1f22">
 <link rel="apple-touch-icon" href="/icon/hub.png">
-<title>iPad Web Hub</title>
+<title>RevivePad — Web Hub</title>
 <style>
   html, body { margin: 0; padding: 0; background: #18191c; color: #eef2f6;
     font-family: -apple-system, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     -webkit-text-size-adjust: 100%; }
-  .wrap { max-width: 720px; margin: 0 auto; padding: 34px 20px 40px; }
+  .hidden { display: none !important; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 34px 20px 48px; }
   .top { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
     -webkit-justify-content: space-between; justify-content: space-between; margin-bottom: 6px; }
   h1 { margin: 0; font-size: 26px; font-weight: 700; }
   .sbtn { display: inline-block; height: 36px; line-height: 36px; padding: 0 14px; border-radius: 10px;
     border: 1px solid rgba(255,255,255,.14); background: #2b2d31; color: #eef2f6;
-    font-size: 14px; font-weight: 600; text-decoration: none; }
+    font-size: 14px; font-weight: 600; text-decoration: none; cursor: pointer; }
+  .sbtn.pri { background: #5865f2; border-color: #5865f2; color: #fff; }
+  .sbtn + .sbtn { margin-left: 8px; }
   .sub { margin: 0 0 24px; color: rgba(238,242,246,.65); font-size: 14.5px; line-height: 1.45; }
   .grid { display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; margin: -8px; }
   .card { width: 156px; margin: 8px; padding: 18px 14px 16px; border-radius: 18px;
     background: #232428; border: 1px solid rgba(255,255,255,.1); text-decoration: none; color: inherit;
-    text-align: center; box-sizing: border-box; display: block; }
+    text-align: center; box-sizing: border-box; display: block; cursor: pointer; font-family: inherit; }
   .card:active { background: #2d2f36; }
+  .card.add { background: rgba(35,36,40,.45); border: 1px dashed rgba(255,255,255,.25); }
   .ic { width: 64px; height: 64px; border-radius: 15px; margin: 0 auto 12px; display: block; }
+  .ic.plus { line-height: 62px; font-size: 34px; font-weight: 600; color: #94a3b8;
+    background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); }
   .nm { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
   .st { font-size: 12px; color: rgba(238,242,246,.55); }
   .st.on { color: #4ade80; }
   .tip { margin-top: 26px; padding: 14px 16px; border-radius: 14px; background: #232428;
     border: 1px solid rgba(255,255,255,.08); font-size: 13.5px; color: rgba(238,242,246,.72); line-height: 1.5; }
   .tip b { color: #eef2f6; }
+  /* Quick Add PWA modal */
+  .modal { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 200; background: rgba(15,16,19,.9);
+    display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
+    -webkit-justify-content: center; justify-content: center; padding: 16px; }
+  .mcard { width: 380px; max-width: 100%; background: #232428; border: 1px solid rgba(255,255,255,.14);
+    border-radius: 18px; padding: 20px; box-sizing: border-box; }
+  .mcard h2 { margin: 0 0 12px; font-size: 19px; }
+  .field { margin-bottom: 10px; }
+  .field label { display: block; font-size: 13px; color: rgba(238,242,246,.75); margin-bottom: 4px; }
+  .inp { width: 100%; height: 42px; padding: 0 12px; border-radius: 10px;
+    border: 1px solid rgba(255,255,255,.16); background: #111214; color: #fff;
+    font-size: 16px; font-family: inherit; box-sizing: border-box; -webkit-appearance: none; }
+  .inp:focus { outline: none; border-color: #5865f2; }
+  .swatches { display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; margin: 4px 0 8px; }
+  .sw { width: 28px; height: 28px; border-radius: 8px; margin: 0 7px 6px 0; border: 2px solid transparent; cursor: pointer; }
+  .sw.on { border-color: #fff; }
+  .chk { display: inline-block; margin: 4px 14px 10px 0; font-size: 14px; color: rgba(238,242,246,.88); }
+  .chk input { width: 17px; height: 17px; vertical-align: middle; margin: 0 6px 2px 0; }
+  .macts { display: -webkit-flex; display: flex; -webkit-justify-content: flex-end; justify-content: flex-end; margin-top: 8px; }
+  .err { min-height: 18px; margin-top: 8px; font-size: 13px; color: #f87171; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="top">
-    <h1>iPad Web Hub</h1>
-    <a class="sbtn" href="/settings">Settings</a>
+    <h1>RevivePad</h1>
+    <div>
+      <button id="btn-add-top" class="sbtn pri" type="button">+ Add PWA</button>
+      <a class="sbtn" href="/settings">Settings</a>
+    </div>
   </div>
-  <p class="sub">Modern Chromium tabs streamed from your server (uBlock Origin Lite + SponsorBlock available in Settings). Idle tabs auto-close to save RAM.</p>
+  <p class="sub">Modern Chromium tabs streamed from your server (uBlock Origin Lite + SponsorBlock enabled). Idle tabs auto-close to save RAM.</p>
   <div id="grid" class="grid">Loading apps...</div>
   <div class="tip">
-    <b>Separate Home Screen icons:</b> Open any app above in Safari, then tap <b>Share &rarr; Add to Home Screen</b>. Each app gets its own icon, full-screen window, and dedicated tab.
+    <b>Separate Home Screen icons:</b> Open any app above in Safari, then tap <b>Share &rarr; Add to Home Screen</b>. Each app gets its own icon, full-screen window, and dedicated Chromium tab.
   </div>
 </div>
+
+<div id="add-modal" class="modal hidden">
+  <form id="add-form" class="mcard">
+    <h2>Add PWA Tab</h2>
+    <div class="field">
+      <label for="m-name">Name</label>
+      <input id="m-name" class="inp" type="text" placeholder="e.g. Reddit, Twitch, BBC News" required>
+    </div>
+    <div class="field">
+      <label for="m-url">URL</label>
+      <input id="m-url" class="inp" type="text" placeholder="https://www.reddit.com" required>
+    </div>
+    <div class="field">
+      <label>Icon Color</label>
+      <div id="swatches" class="swatches"></div>
+    </div>
+    <div>
+      <label class="chk"><input id="m-toolbar" type="checkbox" checked> Show URL bar</label>
+      <label class="chk"><input id="m-keep" type="checkbox"> Keep alive</label>
+    </div>
+    <div class="macts">
+      <button id="m-cancel" class="sbtn" type="button">Cancel</button>
+      <button id="m-save" class="sbtn pri" type="submit">Add PWA</button>
+    </div>
+    <div id="m-err" class="err"></div>
+  </form>
+</div>
+
 <script>
 (function () {
   'use strict';
-  var x = new XMLHttpRequest();
-  x.open('GET', '/api/apps');
-  x.onload = function () {
-    var d = null;
-    try { d = JSON.parse(x.responseText); } catch (e) {}
-    var g = document.getElementById('grid');
-    if (!d || !d.apps) { g.textContent = 'Could not load apps.'; return; }
-    var html = '';
-    for (var i = 0; i < d.apps.length; i++) {
-      var a = d.apps[i];
-      var st = a.open ? '<div class="st on">Tab open</div>' : '<div class="st">Opens on demand</div>';
-      html += '<a class="card" href="/app/' + encodeURIComponent(a.id) + '">' +
-        '<img class="ic" src="/icon/' + encodeURIComponent(a.id) + '.png" alt="">' +
-        '<div class="nm">' + a.name + '</div>' + st + '</a>';
+  var TOK_KEY = 'ipd-auth-tok';
+  var COLORS = ['#5865F2', '#2563EB', '#FF0000', '#E53238', '#FF9900', '#16A34A', '#9333EA', '#0891B2'];
+  var pickedColor = COLORS[0];
+  var currentApps = [];
+
+  function readTok() {
+    try { return sessionStorage.getItem(TOK_KEY) || localStorage.getItem(TOK_KEY) || ''; } catch (e) { return ''; }
+  }
+  function esc(s) {
+    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function req(method, url, body, cb) {
+    var x = new XMLHttpRequest();
+    x.open(method, url);
+    x.timeout = 12000;
+    var tok = readTok();
+    if (tok) x.setRequestHeader('X-IPD-Auth', tok);
+    if (body !== null) x.setRequestHeader('Content-Type', 'application/json');
+    x.onload = function () {
+      var d = null;
+      try { d = JSON.parse(x.responseText); } catch (e) {}
+      cb(x.status, d);
+    };
+    x.onerror = x.ontimeout = function () { cb(0, null); };
+    x.send(body !== null ? JSON.stringify(body) : null);
+  }
+
+  function renderSwatches() {
+    var h = '';
+    for (var i = 0; i < COLORS.length; i++) {
+      h += '<span class="sw' + (COLORS[i] === pickedColor ? ' on' : '') + '" data-c="' + COLORS[i] + '" style="background:' + COLORS[i] + '"></span>';
     }
-    g.innerHTML = html;
-  };
-  x.send();
+    var el = document.getElementById('swatches');
+    el.innerHTML = h;
+    var list = el.querySelectorAll('.sw');
+    for (var j = 0; j < list.length; j++) {
+      (function (s) {
+        s.addEventListener('click', function () {
+          pickedColor = s.getAttribute('data-c');
+          renderSwatches();
+        });
+      })(list[j]);
+    }
+  }
+
+  function openModal() {
+    document.getElementById('m-err').textContent = '';
+    document.getElementById('m-name').value = '';
+    document.getElementById('m-url').value = '';
+    document.getElementById('add-modal').className = 'modal';
+    renderSwatches();
+  }
+  function closeModal() {
+    document.getElementById('m-name').blur();
+    document.getElementById('m-url').blur();
+    setTimeout(function () { document.getElementById('add-modal').className = 'modal hidden'; }, 350);
+  }
+
+  function loadApps() {
+    req('GET', '/api/apps', null, function (st, d) {
+      var g = document.getElementById('grid');
+      if (st !== 200 || !d || !d.apps) { g.textContent = 'Could not load apps.'; return; }
+      currentApps = d.apps;
+      var html = '';
+      for (var i = 0; i < d.apps.length; i++) {
+        var a = d.apps[i];
+        var stHtml = a.open ? '<div class="st on">Tab open</div>' : '<div class="st">Opens on demand</div>';
+        html += '<a class="card" href="/app/' + encodeURIComponent(a.id) + '">' +
+          '<img class="ic" src="/icon/' + encodeURIComponent(a.id) + '.png" alt="">' +
+          '<div class="nm">' + esc(a.name) + '</div>' + stHtml + '</a>';
+      }
+      html += '<button id="card-add" class="card add" type="button">' +
+        '<div class="ic plus">+</div><div class="nm">Add PWA</div><div class="st">New site tab</div></button>';
+      g.innerHTML = html;
+      document.getElementById('card-add').addEventListener('click', openModal);
+    });
+  }
+
+  document.getElementById('btn-add-top').addEventListener('click', openModal);
+  document.getElementById('m-cancel').addEventListener('click', closeModal);
+
+  document.getElementById('add-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var name = (document.getElementById('m-name').value || '').trim();
+    var url = (document.getElementById('m-url').value || '').trim();
+    var err = document.getElementById('m-err');
+    if (!name || !url) return;
+    /* Fetch full editable app list (with URLs) via /api/settings first */
+    req('GET', '/api/settings', null, function (st, d) {
+      if (st === 401) {
+        err.textContent = 'Unlock in Settings first to add apps.';
+        setTimeout(function () { location.href = '/settings'; }, 900);
+        return;
+      }
+      if (st !== 200 || !d || !d.apps) {
+        err.textContent = 'Could not load current app list.';
+        return;
+      }
+      var list = d.apps.slice();
+      list.push({
+        name: name,
+        url: url,
+        color: pickedColor,
+        glyph: name.charAt(0).toUpperCase(),
+        toolbar: !!document.getElementById('m-toolbar').checked,
+        keep_alive: !!document.getElementById('m-keep').checked
+      });
+      req('POST', '/api/settings', { apps: list }, function (st2) {
+        if (st2 === 200) {
+          closeModal();
+          setTimeout(loadApps, 400);
+        } else {
+          err.textContent = 'Could not save app.';
+        }
+      });
+    });
+  });
+
+  loadApps();
 })();
 </script>
 </body>
