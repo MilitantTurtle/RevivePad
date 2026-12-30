@@ -26,6 +26,7 @@
   var btnInsert = document.getElementById('btn-insert');
   var btnReload = document.getElementById('btn-reload');
   var btnHome = document.getElementById('btn-home');
+  var btnNative = document.getElementById('btn-native');
   var btnPin = document.getElementById('btn-pin');
   var btnHub = document.getElementById('btn-hub');
   var btnQual = document.getElementById('btn-qual');
@@ -476,6 +477,12 @@
   btnBack.addEventListener('click', function () { sendMsg({ type: 'nav', action: 'back' }); });
   btnFwd.addEventListener('click', function () { sendMsg({ type: 'nav', action: 'forward' }); });
   btnHome.addEventListener('click', function () { sendMsg({ type: 'nav', action: 'home' }); });
+  if (btnNative && /[?&]mode=chromium\b/.test(location.search || '')) {
+    btnNative.className = 'kbtn on';
+    btnNative.addEventListener('click', function () {
+      location.href = '/app/' + encodeURIComponent(APP.id);
+    });
+  }
   if (btnPin) {
     btnPin.addEventListener('click', function () {
       var curUrl = (urlIn.value || '').trim();
