@@ -361,8 +361,10 @@ class TabSession:
         self.streaming = False
         self.quality = 72
         self.mobile = bool(app_cfg.get("mobile", False))
-        self.view_w = 768 if self.mobile else VIEW_W
-        self.view_h = 576 if self.mobile else VIEW_H
+        self.stage_w = VIEW_W
+        self.stage_h = VIEW_H
+        self.view_w = VIEW_W
+        self.view_h = VIEW_H
         self.last_frame = None
         self.last_url = app_cfg.get("url", "")
         self.last_used = time.time()
@@ -414,8 +416,8 @@ class TabSession:
 
     async def apply_viewport_and_ua(self):
         if self.mobile:
-            self.view_w = 768
-            self.view_h = 576
+            self.view_w = max(360, int(round(self.stage_w * 0.75)))
+            self.view_h = max(360, int(round(self.stage_h * 0.75)))
             await self.send_cdp("Emulation.setUserAgentOverride", {
                 "userAgent": MOBILE_UA,
                 "platform": "Linux armv8l",
@@ -427,8 +429,8 @@ class TabSession:
                 "mobile": True,
             })
         else:
-            self.view_w = VIEW_W
-            self.view_h = VIEW_H
+            self.view_w = self.stage_w
+            self.view_h = self.stage_h
             await self.send_cdp("Emulation.setUserAgentOverride", {"userAgent": ""})
             await self.send_cdp("Emulation.setDeviceMetricsOverride", {
                 "width": self.view_w,
@@ -573,8 +575,8 @@ class TabSession:
         await self.send_cdp("Page.startScreencast", {
             "format": "jpeg",
             "quality": self.quality,
-            "maxWidth": VIEW_W,
-            "maxHeight": VIEW_H,
+            "maxWidth": self.stage_w,
+            "maxHeight": self.stage_h,
             "everyNthFrame": 1,
         })
 
@@ -679,6 +681,21 @@ class TabSession:
             await self._send_special_key(key, code, vk, mods)
             if key == "Tab":
                 asyncio.create_task(self._notify_focus_soon())
+        elif t == "resize":
+            w = max(320, min(1920, int(msg.get("w", VIEW_W))))
+            h = max(320, min(1440, int(msg.get("h", VIEW_H))))
+            if abs(w - self.stage_w) >= 4 or abs(h - self.stage_h) >= 4:
+                self.stage_w = w
+                self.stage_h = h
+                await self.apply_viewport_and_ua()
+                if self.streaming:
+                    await self._stop_screencast()
+                    await self._start_screencast()
+                await self._broadcast_json({
+                    "type": "meta", "w": self.view_w, "h": self.view_h,
+                    "quality": self.quality, "mobile": self.mobile,
+                    "url": self.last_url, "app": self.app_id
+                })
         elif t == "nav":
             act = msg.get("action")
             if act == "reload":

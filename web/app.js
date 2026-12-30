@@ -49,6 +49,9 @@
   var quality = 72;
   var setupMode = false;
   var reconnectTimer = null;
+  var resizeTimer = null;
+  var lastSentW = 0;
+  var lastSentH = 0;
   var showUrlBar = !!APP.toolbar;
   var showTypeBar = true;
 
@@ -199,15 +202,33 @@
     }
   }
 
+  function sendResize(immediate) {
+    var sw = Math.round(stageEl.clientWidth || window.innerWidth);
+    var sh = Math.round(stageEl.clientHeight || window.innerHeight);
+    if (sw < 200 || sh < 200) return;
+    var go = function () {
+      resizeTimer = null;
+      if (!ws || ws.readyState !== 1) return;
+      if (Math.abs(sw - lastSentW) < 4 && Math.abs(sh - lastSentH) < 4) return;
+      lastSentW = sw;
+      lastSentH = sh;
+      sendMsg({ type: 'resize', w: sw, h: sh });
+    };
+    if (resizeTimer) clearTimeout(resizeTimer);
+    if (immediate) go();
+    else resizeTimer = setTimeout(go, 150);
+  }
+
   function fitCanvas() {
     var sw = stageEl.clientWidth || window.innerWidth;
     var sh = stageEl.clientHeight || window.innerHeight;
     var scale = Math.min(sw / viewW, sh / viewH);
     canvas.style.width = Math.floor(viewW * scale) + 'px';
     canvas.style.height = Math.floor(viewH * scale) + 'px';
+    sendResize(false);
   }
   window.addEventListener('resize', fitCanvas);
-  window.addEventListener('orientationchange', function () { setTimeout(fitCanvas, 200); });
+  window.addEventListener('orientationchange', function () { setTimeout(fitCanvas, 250); });
 
   function mapCoords(clientX, clientY) {
     var r = canvas.getBoundingClientRect();
@@ -239,6 +260,9 @@
     ws.binaryType = 'blob';
     ws.onopen = function () {
       setStatus('', true);
+      lastSentW = 0;
+      lastSentH = 0;
+      sendResize(true);
     };
     ws.onmessage = function (ev) {
       if (typeof ev.data === 'string') {
