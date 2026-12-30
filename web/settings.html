@@ -160,10 +160,11 @@
     </form>
     <form id="yt-csv-form" style="margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.08)">
       <div class="field">
-        <label for="yt-csv">Import YouTube subscriptions (paste Google Takeout <code>subscriptions.csv</code>)</label>
-        <textarea id="yt-csv" class="inp" style="height:76px;padding:8px 10px" placeholder="Channel Id,Channel Url,Channel Title&#10;UC...,https://www.youtube.com/channel/UC...,Channel Name"></textarea>
+        <label for="yt-csv">Import YouTube subscriptions (upload CSV/JSON/OPML, or paste channel URLs / <code>@handles</code>)</label>
+        <input id="yt-file" type="file" accept=".csv,.json,.xml,.opml,.txt" style="margin-bottom:8px;color:#cbd5e1;font-size:13px">
+        <textarea id="yt-csv" class="inp" style="height:82px;padding:8px 10px" placeholder="Paste Google Takeout subscriptions.csv, Invidious JSON, or @handles (one per line)..."></textarea>
       </div>
-      <button class="btn" type="submit">Import Subscriptions</button>
+      <button id="yt-imp-btn" class="btn" type="submit">Import Subscriptions</button>
     </form>
   </div>
 
@@ -473,17 +474,30 @@
     });
   });
 
+  document.getElementById('yt-file').addEventListener('change', function (e) {
+    var f = e.target.files && e.target.files[0];
+    if (!f) return;
+    var rd = new FileReader();
+    rd.onload = function () { document.getElementById('yt-csv').value = rd.result || ''; };
+    rd.readAsText(f);
+  });
+
   document.getElementById('yt-csv-form').addEventListener('submit', function (e) {
     e.preventDefault();
     var ta = document.getElementById('yt-csv');
+    var btn = document.getElementById('yt-imp-btn');
     var raw = (ta.value || '').trim();
     if (!raw) return;
+    btn.disabled = true;
+    btn.textContent = 'Importing...';
     req('POST', '/api/yt/import-csv', { csv: raw }, function (st, d) {
+      btn.disabled = false;
+      btn.textContent = 'Import Subscriptions';
       if (st === 200 && d && d.ok) {
         ta.value = '';
         toast('Imported ' + d.added + ' subscription(s) (' + d.total + ' total)');
       } else {
-        toast('Could not import CSV');
+        toast((d && d.error) ? d.error : 'Could not import');
       }
     });
   });

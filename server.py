@@ -1393,27 +1393,96 @@ async def api_yt_feed(request: web.Request):
 
 
 async def api_yt_import_csv(request: web.Request):
-    """Import YouTube subscriptions from Google Takeout subscriptions.csv text."""
+    """Import YouTube subscriptions from CSV, JSON, OPML, or plain channel URLs/@handles."""
     if not _is_authed(request):
         return web.json_response({"ok": False, "error": "Unauthorized"}, status=401)
     try:
         body = await request.json()
     except Exception:
         return web.json_response({"ok": False, "error": "Invalid request"}, status=400)
-    raw = str(body.get("csv", ""))
+    raw = str(body.get("csv", "")).strip()
+    if not raw:
+        return web.json_response({"ok": False, "error": "Nothing to import"}, status=400)
     st = _load_yt_state()
     existing_ids = {s["id"] for s in st["subs"]}
     added = 0
-    for line in raw.splitlines():
-        parts = [p.strip().strip('"') for p in line.split(",")]
-        if not parts:
-            continue
-        cid = parts[0]
+
+    def add_sub(cid: str, name: str):
+        nonlocal added
         if re.fullmatch(r"UC[a-zA-Z0-9_-]{22}", cid) and cid not in existing_ids:
-            name = parts[2] if len(parts) >= 3 and parts[2] else (parts[1] if len(parts) >= 2 else cid)
-            st["subs"].append({"id": cid, "name": name[:80]})
+            st["subs"].append({"id": cid, "name": (name or cid).strip()[:80]})
             existing_ids.add(cid)
             added += 1
+
+    # 1) Try JSON (Invidious / NewPipe / FreeTube export)
+    parsed_json = None
+    if raw.startswith("{") or raw.startswith("["):
+        try:
+            parsed_json = json.loads(raw)
+        except Exception:
+            parsed_json = None
+    if parsed_json is not None:
+        items = parsed_json.get("subscriptions", []) if isinstance(parsed_json, dict) else parsed_json
+        for it in (items if isinstance(items, list) else []):
+            if isinstance(it, str):
+                add_sub(it, it)
+            elif isinstance(it, dict):
+                cid = str(it.get("id") or it.get("channel_id") or it.get("authorId") or "")
+                if not cid and it.get("url"):
+                    m = re.search(r"(UC[a-zA-Z0-9_-]{22})", str(it["url"]))
+                    if m:
+                        cid = m.group(1)
+                add_sub(cid, str(it.get("name") or it.get("title") or it.get("author") or cid))
+    else:
+        # 2) OPML XML, Google Takeout CSV, or plain URLs / @handles (one per line)
+        handles_to_resolve = []
+        for line in raw.splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            # OPML XML outline
+            om = re.search(r'title="([^"]+)".*?(UC[a-zA-Z0-9_-]{22})', line)
+            if om:
+                add_sub(om.group(2), om.group(1))
+                continue
+            # Direct UC... channel ID (CSV or URL)
+            cm = re.search(r"(UC[a-zA-Z0-9_-]{22})", line)
+            if cm:
+                cid = cm.group(1)
+                parts = [p.strip().strip('"') for p in line.split(",")]
+                name = parts[2] if len(parts) >= 3 and parts[2] else (parts[1] if len(parts) >= 2 and not parts[1].startswith("http") else cid)
+                add_sub(cid, name)
+                continue
+            # @handle or youtube.com/@handle (optional ",Channel Name")
+            hm = re.search(r"(@[a-zA-Z0-9._-]{2,50})", line)
+            if hm:
+                handle = hm.group(1)
+                parts = [p.strip().strip('"') for p in line.split(",")]
+                label = parts[1] if len(parts) >= 2 and parts[1] else handle
+                handles_to_resolve.append((handle, label))
+
+        base, ssl_opt, _ = _invidious_cfg()
+        if base and handles_to_resolve:
+            async def resolve_handle(handle, label):
+                try:
+                    q = urllib.parse.quote_plus(handle)
+                    async with hub.http.get(f"{base}/api/v1/search?q={q}&type=channel", ssl=ssl_opt, timeout=8) as r:
+                        if r.status != 200:
+                            return None
+                        arr = await r.json()
+                        if isinstance(arr, list) and arr:
+                            cid = arr[0].get("authorId") or ""
+                            nm = arr[0].get("author") or label
+                            return (cid, nm)
+                except Exception:
+                    return None
+                return None
+
+            resolved = await asyncio.gather(*(resolve_handle(h, l) for h, l in handles_to_resolve[:60]))
+            for item in resolved:
+                if item:
+                    add_sub(item[0], item[1])
+
     _save_yt_state(st)
     return web.json_response({"ok": True, "added": added, "total": len(st["subs"])})
 
