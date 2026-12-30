@@ -158,6 +158,13 @@
       </div>
       <button class="btn primary" type="submit">Save YouTube Settings</button>
     </form>
+    <form id="yt-csv-form" style="margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.08)">
+      <div class="field">
+        <label for="yt-csv">Import YouTube subscriptions (paste Google Takeout <code>subscriptions.csv</code>)</label>
+        <textarea id="yt-csv" class="inp" style="height:76px;padding:8px 10px" placeholder="Channel Id,Channel Url,Channel Title&#10;UC...,https://www.youtube.com/channel/UC...,Channel Name"></textarea>
+      </div>
+      <button class="btn" type="submit">Import Subscriptions</button>
+    </form>
   </div>
 
   <!-- General Behavior -->
@@ -463,6 +470,21 @@
       sponsorblock_yt: !!document.getElementById('yt-sb').checked
     }, function (st) {
       if (st === 200) { toast('YouTube / Invidious settings saved'); loadAll(); }
+    });
+  });
+
+  document.getElementById('yt-csv-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var ta = document.getElementById('yt-csv');
+    var raw = (ta.value || '').trim();
+    if (!raw) return;
+    req('POST', '/api/yt/import-csv', { csv: raw }, function (st, d) {
+      if (st === 200 && d && d.ok) {
+        ta.value = '';
+        toast('Imported ' + d.added + ' subscription(s) (' + d.total + ' total)');
+      } else {
+        toast('Could not import CSV');
+      }
     });
   });
 

@@ -27,6 +27,7 @@ DATA_DIR = Path(os.environ.get("DATA_DIR", "/data"))
 AUTH_FILE = DATA_DIR / "auth.json"
 APPS_FILE = DATA_DIR / "apps.json"
 SETTINGS_FILE = DATA_DIR / "settings.json"
+YT_STATE_FILE = DATA_DIR / "yt_state.json"
 DEFAULT_APPS_FILE = Path(__file__).parent / "apps.default.json"
 EXT_ROOTS = (Path("/opt/extensions"), DATA_DIR / "extensions")
 EXT_LABELS = {
@@ -1241,6 +1242,180 @@ async def ws_handler(request: web.Request):
 
 
 # ---- Native Invidious + SponsorBlock YouTube API ----
+def _load_yt_state() -> dict:
+    if YT_STATE_FILE.exists():
+        try:
+            d = json.loads(YT_STATE_FILE.read_text("utf-8"))
+            if isinstance(d, dict):
+                d.setdefault("subs", [])
+                d.setdefault("watch_later", [])
+                d.setdefault("history", [])
+                return d
+        except Exception:
+            pass
+    return {"subs": [], "watch_later": [], "history": []}
+
+
+def _save_yt_state(d: dict):
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = YT_STATE_FILE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(d, indent=2), "utf-8")
+    tmp.replace(YT_STATE_FILE)
+
+
+async def api_yt_state(request: web.Request):
+    if not _is_authed(request):
+        return web.json_response({"ok": False, "error": "Unauthorized"}, status=401)
+    return web.json_response({"ok": True, **_load_yt_state()})
+
+
+async def api_yt_sub_toggle(request: web.Request):
+    if not _is_authed(request):
+        return web.json_response({"ok": False, "error": "Unauthorized"}, status=401)
+    try:
+        body = await request.json()
+    except Exception:
+        return web.json_response({"ok": False}, status=400)
+    cid = str(body.get("authorId", "")).strip()
+    name = str(body.get("author", "")).strip()[:80]
+    if not re.fullmatch(r"[a-zA-Z0-9_-]{8,64}", cid):
+        return web.json_response({"ok": False, "error": "Invalid channel ID"}, status=400)
+    st = _load_yt_state()
+    subs = st["subs"]
+    existing = [s for s in subs if s.get("id") == cid]
+    if existing:
+        st["subs"] = [s for s in subs if s.get("id") != cid]
+        subscribed = False
+    else:
+        st["subs"].append({"id": cid, "name": name or cid})
+        subscribed = True
+    _save_yt_state(st)
+    return web.json_response({"ok": True, "subscribed": subscribed, "subs": st["subs"]})
+
+
+async def api_yt_watchlater_toggle(request: web.Request):
+    if not _is_authed(request):
+        return web.json_response({"ok": False, "error": "Unauthorized"}, status=401)
+    try:
+        body = await request.json()
+    except Exception:
+        return web.json_response({"ok": False}, status=400)
+    vid = str(body.get("id", "")).strip()
+    if not re.fullmatch(r"[a-zA-Z0-9_-]{11}", vid):
+        return web.json_response({"ok": False}, status=400)
+    st = _load_yt_state()
+    wl = st["watch_later"]
+    if any(x.get("id") == vid for x in wl):
+        st["watch_later"] = [x for x in wl if x.get("id") != vid]
+        saved = False
+    else:
+        st["watch_later"].insert(0, {
+            "id": vid,
+            "title": str(body.get("title", ""))[:140],
+            "author": str(body.get("author", ""))[:80],
+            "authorId": str(body.get("authorId", "")),
+            "length": int(body.get("length") or 0),
+        })
+        st["watch_later"] = st["watch_later"][:200]
+        saved = True
+    _save_yt_state(st)
+    return web.json_response({"ok": True, "saved": saved, "watch_later": st["watch_later"]})
+
+
+async def api_yt_history_add(request: web.Request):
+    if not _is_authed(request):
+        return web.json_response({"ok": False}, status=401)
+    try:
+        body = await request.json()
+    except Exception:
+        return web.json_response({"ok": False}, status=400)
+    vid = str(body.get("id", "")).strip()
+    if not re.fullmatch(r"[a-zA-Z0-9_-]{11}", vid):
+        return web.json_response({"ok": False}, status=400)
+    st = _load_yt_state()
+    hist = [x for x in st["history"] if x.get("id") != vid]
+    hist.insert(0, {
+        "id": vid,
+        "title": str(body.get("title", ""))[:140],
+        "author": str(body.get("author", ""))[:80],
+        "authorId": str(body.get("authorId", "")),
+        "length": int(body.get("length") or 0),
+        "ts": int(time.time()),
+    })
+    st["history"] = hist[:100]
+    _save_yt_state(st)
+    return web.json_response({"ok": True})
+
+
+async def api_yt_feed(request: web.Request):
+    """Build a unified Subscriptions Home feed from up to 15 subscribed channels."""
+    if not _is_authed(request):
+        return web.json_response({"ok": False, "error": "Unauthorized"}, status=401)
+    base, ssl_opt, _ = _invidious_cfg()
+    if not base:
+        return web.json_response({"ok": False, "error": "Invidious URL not configured"}, status=400)
+    subs = _load_yt_state().get("subs", [])
+    if not subs:
+        return web.json_response({"ok": True, "empty_subs": True, "videos": []})
+
+    async def fetch_one(sub):
+        try:
+            async with hub.http.get(f"{base}/api/v1/channels/{sub['id']}/videos", ssl=ssl_opt, timeout=10) as r:
+                if r.status != 200:
+                    return []
+                data = await r.json()
+                vids = data.get("videos", []) if isinstance(data, dict) else (data if isinstance(data, list) else [])
+                out = []
+                for it in vids[:6]:
+                    vid = it.get("videoId")
+                    if not vid:
+                        continue
+                    out.append({
+                        "id": vid,
+                        "title": it.get("title", ""),
+                        "author": it.get("author") or sub.get("name", ""),
+                        "authorId": it.get("authorId") or sub["id"],
+                        "length": int(it.get("lengthSeconds") or 0),
+                        "views": int(it.get("viewCount") or 0),
+                        "published": it.get("publishedText", ""),
+                        "publishedTs": int(it.get("published") or 0),
+                    })
+                return out
+        except Exception:
+            return []
+
+    results = await asyncio.gather(*(fetch_one(s) for s in subs[:15]))
+    merged = [v for batch in results for v in batch]
+    merged.sort(key=lambda x: x.get("publishedTs", 0), reverse=True)
+    return web.json_response({"ok": True, "empty_subs": False, "videos": merged[:40]})
+
+
+async def api_yt_import_csv(request: web.Request):
+    """Import YouTube subscriptions from Google Takeout subscriptions.csv text."""
+    if not _is_authed(request):
+        return web.json_response({"ok": False, "error": "Unauthorized"}, status=401)
+    try:
+        body = await request.json()
+    except Exception:
+        return web.json_response({"ok": False, "error": "Invalid request"}, status=400)
+    raw = str(body.get("csv", ""))
+    st = _load_yt_state()
+    existing_ids = {s["id"] for s in st["subs"]}
+    added = 0
+    for line in raw.splitlines():
+        parts = [p.strip().strip('"') for p in line.split(",")]
+        if not parts:
+            continue
+        cid = parts[0]
+        if re.fullmatch(r"UC[a-zA-Z0-9_-]{22}", cid) and cid not in existing_ids:
+            name = parts[2] if len(parts) >= 3 and parts[2] else (parts[1] if len(parts) >= 2 else cid)
+            st["subs"].append({"id": cid, "name": name[:80]})
+            existing_ids.add(cid)
+            added += 1
+    _save_yt_state(st)
+    return web.json_response({"ok": True, "added": added, "total": len(st["subs"])})
+
+
 def _invidious_cfg():
     s = _load_settings()
     base = str(s.get("invidious_url") or "").strip().rstrip("/")
@@ -1473,6 +1648,12 @@ def create_app():
     app.router.add_post("/api/tabs/close-idle", api_tabs_close_idle)
     app.router.add_post("/api/chromium/restart", api_chromium_restart)
     app.router.add_get("/api/yt/search", api_yt_search)
+    app.router.add_get("/api/yt/feed", api_yt_feed)
+    app.router.add_get("/api/yt/state", api_yt_state)
+    app.router.add_post("/api/yt/sub", api_yt_sub_toggle)
+    app.router.add_post("/api/yt/watchlater", api_yt_watchlater_toggle)
+    app.router.add_post("/api/yt/history", api_yt_history_add)
+    app.router.add_post("/api/yt/import-csv", api_yt_import_csv)
     app.router.add_get("/api/yt/channel/{author_id}", api_yt_channel)
     app.router.add_get("/api/yt/video/{video_id}", api_yt_video)
     app.router.add_get("/api/yt/thumb/{video_id}", api_yt_thumb)

@@ -7,19 +7,24 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="YouTube">
-<meta name="theme-color" content="#18191c">
+<meta name="theme-color" content="#141518">
 <link rel="apple-touch-icon" href="/icon/youtube.png">
 <link rel="manifest" href="/manifest/youtube.webmanifest">
 <title>YouTube — RevivePad</title>
 <style>
   html, body { margin: 0; padding: 0; background: #141518; color: #eef2f6;
     font-family: -apple-system, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    -webkit-text-size-adjust: 100%; height: 100%; }
+    -webkit-text-size-adjust: 100%; height: 100%; overflow: hidden; }
   .hidden { display: none !important; }
-  /* Top search bar */
-  .bar { position: -webkit-sticky; position: sticky; top: 0; z-index: 40; background: #1b1c20;
-    border-bottom: 1px solid rgba(255,255,255,.1); padding: 10px 12px;
+  #shell { position: absolute; left: 0; top: 0; right: 0; bottom: 0;
+    display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; }
+  /* Top bar */
+  .bar { -webkit-flex: 0 0 auto; flex: 0 0 auto; background: #1b1c20;
+    border-bottom: 1px solid rgba(255,255,255,.1); padding: 9px 12px;
     display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
+  .mbtn { width: 38px; height: 38px; margin-right: 8px; border-radius: 10px; border: 1px solid rgba(255,255,255,.14);
+    background: #2b2d31; color: #eef2f6; font-size: 18px; line-height: 36px; text-align: center; cursor: pointer;
+    padding: 0; -webkit-flex: 0 0 auto; flex: 0 0 auto; }
   .logo { font-size: 17px; font-weight: 800; color: #ff3b30; margin-right: 10px; cursor: pointer; white-space: nowrap; }
   .sform { -webkit-flex: 1 1 auto; flex: 1 1 auto; display: -webkit-flex; display: flex; min-width: 0; }
   .sinp { -webkit-flex: 1 1 auto; flex: 1 1 auto; min-width: 0; height: 38px; padding: 0 12px;
@@ -31,25 +36,45 @@
     cursor: pointer; text-decoration: none; line-height: 36px; box-sizing: border-box; white-space: nowrap; }
   .btn.red { background: #dc2626; border-color: #dc2626; color: #fff; }
   .btn.on { background: #5865f2; border-color: #7983f5; color: #fff; }
-  .btn.sm { height: 32px; line-height: 30px; padding: 0 10px; font-size: 13px; border-radius: 8px; }
-  .wrap { max-width: 1040px; margin: 0 auto; padding: 14px 14px 40px; box-sizing: border-box; }
+  .btn.sm { height: 32px; line-height: 30px; padding: 0 11px; font-size: 13px; border-radius: 8px; }
+  /* Body layout: left sidebar + scrollable main content */
+  .body-row { -webkit-flex: 1 1 auto; flex: 1 1 auto; min-height: 0;
+    display: -webkit-flex; display: flex; overflow: hidden; }
+  .side { width: 205px; -webkit-flex: 0 0 205px; flex: 0 0 205px; background: #18191d;
+    border-right: 1px solid rgba(255,255,255,.08); overflow-y: auto; -webkit-overflow-scrolling: touch;
+    padding: 10px 8px 24px; box-sizing: border-box; }
+  .side.collapsed { display: none; }
+  .nav-item { display: block; width: 100%; text-align: left; padding: 9px 11px; margin-bottom: 3px;
+    border: 0; border-radius: 10px; background: transparent; color: #d1d5db; font-size: 14px;
+    font-weight: 600; font-family: inherit; cursor: pointer; box-sizing: border-box;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nav-item:active { background: #262830; }
+  .nav-item.active { background: #2b2d36; color: #ffffff; }
+  .side-hdr { margin: 14px 10px 6px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.08);
+    font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; color: rgba(238,242,246,.5); }
+  .sub-empty { padding: 6px 10px; font-size: 12.5px; color: rgba(238,242,246,.45); line-height: 1.4; }
+  .main { -webkit-flex: 1 1 auto; flex: 1 1 auto; min-width: 0; overflow-y: auto;
+    -webkit-overflow-scrolling: touch; padding: 14px 16px 40px; box-sizing: border-box; }
   /* Player section */
-  #player-wrap { margin-bottom: 20px; }
+  #player-wrap { max-width: 960px; margin: 0 auto 20px; }
   .vframe { width: 100%; background: #000; border-radius: 14px; overflow: hidden; }
-  #player { width: 100%; max-height: 62vh; display: block; background: #000; }
-  .vtitle { margin: 12px 0 6px; font-size: 19px; font-weight: 700; line-height: 1.3; }
+  #player { width: 100%; max-height: 60vh; display: block; background: #000; }
+  .vtitle { margin: 12px 0 6px; font-size: 18px; font-weight: 700; line-height: 1.3; }
   .vmeta { display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap;
     -webkit-align-items: center; align-items: center; -webkit-justify-content: space-between; justify-content: space-between;
     font-size: 13.5px; color: rgba(238,242,246,.7); margin-bottom: 10px; }
-  .chan { color: #60a5fa; font-weight: 600; cursor: pointer; margin-right: 10px; }
+  .chan-row { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; margin: 4px 0; }
+  .chan { color: #60a5fa; font-weight: 700; cursor: pointer; margin-right: 10px; font-size: 14.5px; }
   .ctrls { display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; -webkit-align-items: center; align-items: center; }
   .ctrls .btn { margin: 4px 6px 4px 0; }
   .desc { background: #1e2025; border-radius: 12px; padding: 12px 14px; font-size: 13.5px;
     color: rgba(238,242,246,.8); white-space: pre-wrap; line-height: 1.45; margin-top: 8px; }
   /* Video grid */
-  .sec-title { margin: 6px 0 12px; font-size: 16px; font-weight: 700; color: rgba(238,242,246,.88); }
+  .sec-row { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
+    -webkit-justify-content: space-between; justify-content: space-between; margin: 4px 0 12px; }
+  .sec-title { margin: 0; font-size: 16.5px; font-weight: 700; color: rgba(238,242,246,.9); }
   .grid { display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; margin: -7px; }
-  .card { width: 31.3%; min-width: 220px; -webkit-flex: 1 1 240px; flex: 1 1 240px; max-width: 340px;
+  .card { width: 31%; min-width: 210px; -webkit-flex: 1 1 220px; flex: 1 1 220px; max-width: 340px;
     margin: 7px; background: #1e2025; border: 1px solid rgba(255,255,255,.08); border-radius: 14px;
     overflow: hidden; cursor: pointer; }
   .card:active { background: #282b32; }
@@ -60,7 +85,7 @@
   .cbody { padding: 10px 11px 12px; }
   .ctitle { font-size: 14px; font-weight: 600; line-height: 1.3; max-height: 36px; overflow: hidden; margin-bottom: 5px; }
   .cmeta { font-size: 12px; color: rgba(238,242,246,.6); }
-  .msg { padding: 28px 16px; text-align: center; color: rgba(238,242,246,.65); font-size: 15px; }
+  .msg { padding: 28px 16px; text-align: center; color: rgba(238,242,246,.65); font-size: 14.5px; line-height: 1.5; }
   .toast { position: fixed; left: 50%; bottom: 20px; -webkit-transform: translateX(-50%); transform: translateX(-50%);
     padding: 9px 16px; border-radius: 12px; background: rgba(17,18,20,.95); border: 1px solid rgba(255,255,255,.18);
     color: #fff; font-size: 14px; z-index: 300; }
@@ -75,32 +100,53 @@
 </style>
 </head>
 <body>
-<div class="bar">
-  <div id="btn-home" class="logo">YouTube</div>
-  <form id="sform" class="sform" autocomplete="off">
-    <input id="sinp" class="sinp" type="search" placeholder="Search YouTube or paste video link...">
-    <button class="btn red" type="submit">Go</button>
-  </form>
-  <a class="btn" href="/">Hub</a>
-  <a class="btn" href="/app/youtube?mode=chromium" title="Open full YouTube in Chromium">Web</a>
-</div>
-
-<div class="wrap">
-  <div id="player-wrap" class="hidden">
-    <div class="vframe">
-      <video id="player" controls playsinline webkit-playsinline preload="auto"></video>
-    </div>
-    <div id="vtitle" class="vtitle"></div>
-    <div class="vmeta">
-      <div><span id="vchan" class="chan"></span><span id="vstats"></span></div>
-      <div id="vctrls" class="ctrls"></div>
-    </div>
-    <div id="vdesc" class="desc hidden"></div>
+<div id="shell">
+  <div class="bar">
+    <button id="btn-menu" class="mbtn" type="button" title="Toggle sidebar">&#9776;</button>
+    <div id="btn-home" class="logo">YouTube</div>
+    <form id="sform" class="sform" autocomplete="off">
+      <input id="sinp" class="sinp" type="search" placeholder="Search YouTube or paste video link...">
+      <button class="btn red" type="submit">Go</button>
+    </form>
+    <a class="btn" href="/">Hub</a>
+    <a class="btn" href="/app/youtube?mode=chromium" title="Open full YouTube in Chromium">Web</a>
   </div>
 
-  <div id="sec-title" class="sec-title">Trending</div>
-  <div id="grid" class="grid"></div>
-  <div id="msg" class="msg hidden"></div>
+  <div class="body-row">
+    <div id="side" class="side">
+      <button class="nav-item active" data-nav="feed" type="button">Home / Feed</button>
+      <button class="nav-item" data-nav="trending" type="button">Trending</button>
+      <button class="nav-item" data-nav="watchlater" type="button">Watch Later</button>
+      <button class="nav-item" data-nav="history" type="button">History</button>
+      <div class="side-hdr">Subscriptions</div>
+      <div id="sub-list"><div class="sub-empty">Open any video and tap Subscribe, or import subscriptions.csv in Settings.</div></div>
+    </div>
+
+    <div id="main" class="main">
+      <div id="player-wrap" class="hidden">
+        <div class="vframe">
+          <video id="player" controls playsinline webkit-playsinline preload="auto"></video>
+        </div>
+        <div id="vtitle" class="vtitle"></div>
+        <div class="vmeta">
+          <div class="chan-row">
+            <span id="vchan" class="chan"></span>
+            <button id="btn-sub" class="btn sm hidden" type="button" style="margin:0 10px 0 0">Subscribe</button>
+            <span id="vstats"></span>
+          </div>
+          <div id="vctrls" class="ctrls"></div>
+        </div>
+        <div id="vdesc" class="desc hidden"></div>
+      </div>
+
+      <div class="sec-row">
+        <div id="sec-title" class="sec-title">Home</div>
+        <button id="btn-chan-sub" class="btn sm hidden" type="button">Subscribe</button>
+      </div>
+      <div id="grid" class="grid"></div>
+      <div id="msg" class="msg hidden"></div>
+    </div>
+  </div>
 </div>
 
 <div id="auth" class="hidden">
@@ -119,17 +165,27 @@
 (function () {
   'use strict';
   var TOK_KEY = 'ipd-auth-tok';
+  var sideEl = document.getElementById('side');
+  var mainEl = document.getElementById('main');
   var player = document.getElementById('player');
   var playerWrap = document.getElementById('player-wrap');
   var gridEl = document.getElementById('grid');
   var msgEl = document.getElementById('msg');
   var secTitle = document.getElementById('sec-title');
   var sinp = document.getElementById('sinp');
+  var btnSub = document.getElementById('btn-sub');
+  var btnChanSub = document.getElementById('btn-chan-sub');
 
+  var ytState = { subs: [], watch_later: [], history: [] };
   var currentSegments = [];
   var sbEnabled = true;
   var lastSkipKey = '';
-  var currentAuthorId = '';
+  var currentVideo = null;
+  var activeChannel = null;
+
+  if (window.innerWidth < 720) {
+    sideEl.className = 'side collapsed';
+  }
 
   function readTok() {
     try { return sessionStorage.getItem(TOK_KEY) || localStorage.getItem(TOK_KEY) || ''; } catch (e) { return ''; }
@@ -141,7 +197,7 @@
     var el = document.getElementById('toast');
     el.textContent = txt;
     el.className = 'toast';
-    setTimeout(function () { el.className = 'toast hidden'; }, 2600);
+    setTimeout(function () { el.className = 'toast hidden'; }, 2500);
   }
   function esc(s) {
     return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -177,15 +233,87 @@
     x.send(body !== null ? JSON.stringify(body) : null);
   }
 
+  function isSubbed(cid) {
+    for (var i = 0; i < ytState.subs.length; i++) {
+      if (ytState.subs[i].id === cid) return true;
+    }
+    return false;
+  }
+  function isWatchLater(vid) {
+    for (var i = 0; i < ytState.watch_later.length; i++) {
+      if (ytState.watch_later[i].id === vid) return true;
+    }
+    return false;
+  }
+
+  function setActiveNav(key) {
+    var items = sideEl.querySelectorAll('.nav-item');
+    for (var i = 0; i < items.length; i++) {
+      var k = items[i].getAttribute('data-nav') || items[i].getAttribute('data-sub');
+      items[i].className = (k === key) ? 'nav-item active' : 'nav-item';
+    }
+  }
+
+  function renderSubsSidebar() {
+    var el = document.getElementById('sub-list');
+    if (!ytState.subs.length) {
+      el.innerHTML = '<div class="sub-empty">Open any video and tap Subscribe, or import subscriptions.csv in Settings.</div>';
+      return;
+    }
+    var h = '';
+    for (var i = 0; i < ytState.subs.length; i++) {
+      var s = ytState.subs[i];
+      h += '<button class="nav-item" data-sub="' + esc(s.id) + '" data-subname="' + esc(s.name) + '" type="button">' + esc(s.name) + '</button>';
+    }
+    el.innerHTML = h;
+    var btns = el.querySelectorAll('[data-sub]');
+    for (var j = 0; j < btns.length; j++) {
+      (function (b) {
+        b.addEventListener('click', function () {
+          openChannel(b.getAttribute('data-sub'), b.getAttribute('data-subname'));
+        });
+      })(btns[j]);
+    }
+  }
+
+  function syncSubButtons() {
+    if (currentVideo && currentVideo.authorId) {
+      var on = isSubbed(currentVideo.authorId);
+      btnSub.className = on ? 'btn sm on' : 'btn sm red';
+      btnSub.textContent = on ? 'Subscribed' : 'Subscribe';
+    } else {
+      btnSub.className = 'btn sm hidden';
+    }
+    if (activeChannel && activeChannel.id) {
+      var on2 = isSubbed(activeChannel.id);
+      btnChanSub.className = on2 ? 'btn sm on' : 'btn sm red';
+      btnChanSub.textContent = on2 ? 'Subscribed' : 'Subscribe';
+    } else {
+      btnChanSub.className = 'btn sm hidden';
+    }
+  }
+
+  function toggleSub(cid, cname) {
+    if (!cid) return;
+    req('POST', '/api/yt/sub', { authorId: cid, author: cname }, function (st, d) {
+      if (st === 200 && d && d.ok) {
+        ytState.subs = d.subs || [];
+        renderSubsSidebar();
+        syncSubButtons();
+        toast(d.subscribed ? ('Subscribed to ' + cname) : ('Unsubscribed from ' + cname));
+      }
+    });
+  }
+
   function showMsg(txt) {
     msgEl.textContent = txt || '';
     msgEl.className = txt ? 'msg' : 'msg hidden';
   }
 
-  function renderGrid(list) {
+  function renderGrid(list, emptyMsg) {
     if (!list || !list.length) {
       gridEl.innerHTML = '';
-      showMsg('No videos found.');
+      showMsg(emptyMsg || 'No videos found.');
       return;
     }
     showMsg('');
@@ -210,7 +338,31 @@
     }
   }
 
-  function loadList(url, title) {
+  function openFeed() {
+    activeChannel = null;
+    syncSubButtons();
+    setActiveNav('feed');
+    playerWrap.className = 'hidden';
+    try { player.pause(); } catch (e) {}
+    secTitle.textContent = 'Home — Subscriptions Feed';
+    gridEl.innerHTML = '';
+    showMsg('Loading feed...');
+    req('GET', '/api/yt/feed', null, function (st, d) {
+      if (st === 401) { document.getElementById('auth').className = ''; return; }
+      if (st !== 200 || !d || !d.ok) { showMsg('Could not load feed.'); return; }
+      if (d.empty_subs) {
+        secTitle.textContent = 'Home — Trending (subscribe to channels for a personal feed)';
+        loadList('/api/yt/search', secTitle.textContent, 'feed');
+      } else {
+        renderGrid(d.videos, 'No recent uploads from your subscriptions.');
+      }
+    });
+  }
+
+  function loadList(url, title, navKey) {
+    if (navKey !== 'channel') activeChannel = null;
+    syncSubButtons();
+    if (navKey) setActiveNav(navKey);
     secTitle.textContent = title;
     gridEl.innerHTML = '';
     showMsg('Loading...');
@@ -222,6 +374,15 @@
       }
       renderGrid(d.videos);
     });
+  }
+
+  function openChannel(cid, cname) {
+    activeChannel = { id: cid, name: cname };
+    playerWrap.className = 'hidden';
+    try { player.pause(); } catch (e) {}
+    setActiveNav(cid);
+    syncSubButtons();
+    loadList('/api/yt/channel/' + encodeURIComponent(cid), cname || 'Channel', 'channel');
   }
 
   function setStream(streamUrl, resumeAt) {
@@ -242,7 +403,8 @@
   }
 
   function playVideo(vid) {
-    window.scrollTo(0, 0);
+    mainEl.scrollTop = 0;
+    activeChannel = null;
     playerWrap.className = '';
     document.getElementById('vtitle').textContent = 'Loading video...';
     document.getElementById('vchan').textContent = '';
@@ -251,6 +413,8 @@
     document.getElementById('vdesc').className = 'desc hidden';
     currentSegments = [];
     lastSkipKey = '';
+    currentVideo = null;
+    syncSubButtons();
 
     req('GET', '/api/yt/video/' + encodeURIComponent(vid), null, function (st, d) {
       if (st === 401) { document.getElementById('auth').className = ''; return; }
@@ -258,19 +422,27 @@
         document.getElementById('vtitle').textContent = (d && d.error) ? d.error : 'Failed to load video';
         return;
       }
+      currentVideo = d;
       document.getElementById('vtitle').textContent = d.title || '';
-      currentAuthorId = d.authorId || '';
       document.getElementById('vchan').textContent = d.author || '';
       document.getElementById('vstats').textContent = (d.views ? fmtViews(d.views) : '') + (d.published ? (' · ' + d.published) : '');
       document.getElementById('vdesc').textContent = d.description || '';
       currentSegments = d.segments || [];
       sbEnabled = (d.sponsorblock !== false);
+      syncSubButtons();
 
+      /* Record in watch history */
+      req('POST', '/api/yt/history', { id: d.id, title: d.title, author: d.author, authorId: d.authorId }, function () {
+        loadState(false);
+      });
+
+      var wlSaved = isWatchLater(d.id);
       var ch = '';
       for (var i = 0; i < (d.streams || []).length; i++) {
         var s = d.streams[i];
         ch += '<button class="btn sm' + (i === 0 ? ' on' : '') + '" data-stream="' + esc(s.url) + '" type="button">' + esc(s.label) + '</button>';
       }
+      ch += '<button id="btn-wl" class="btn sm' + (wlSaved ? ' on' : '') + '" type="button">' + (wlSaved ? 'Saved' : '+ Watch Later') + '</button>';
       ch += '<button id="btn-sb" class="btn sm' + (sbEnabled ? ' on' : '') + '" type="button">SponsorBlock: ' + (sbEnabled ? 'ON' : 'OFF') + (currentSegments.length ? (' (' + currentSegments.length + ')') : '') + '</button>';
       ch += '<button id="btn-desc" class="btn sm" type="button">Description</button>';
       document.getElementById('vctrls').innerHTML = ch;
@@ -286,6 +458,17 @@
           });
         })(sbtns[k]);
       }
+      var wlBtn = document.getElementById('btn-wl');
+      wlBtn.addEventListener('click', function () {
+        req('POST', '/api/yt/watchlater', { id: d.id, title: d.title, author: d.author, authorId: d.authorId }, function (st2, r2) {
+          if (st2 === 200 && r2 && r2.ok) {
+            ytState.watch_later = r2.watch_later || [];
+            wlBtn.className = r2.saved ? 'btn sm on' : 'btn sm';
+            wlBtn.textContent = r2.saved ? 'Saved' : '+ Watch Later';
+            toast(r2.saved ? 'Added to Watch Later' : 'Removed from Watch Later');
+          }
+        });
+      });
       var sbBtn = document.getElementById('btn-sb');
       sbBtn.addEventListener('click', function () {
         sbEnabled = !sbEnabled;
@@ -333,34 +516,73 @@
     return '';
   }
 
+  document.getElementById('btn-menu').addEventListener('click', function () {
+    sideEl.className = sideEl.className.indexOf('collapsed') >= 0 ? 'side' : 'side collapsed';
+  });
+
+  var navBtns = sideEl.querySelectorAll('[data-nav]');
+  for (var n = 0; n < navBtns.length; n++) {
+    (function (b) {
+      b.addEventListener('click', function () {
+        var k = b.getAttribute('data-nav');
+        if (k === 'feed') openFeed();
+        else if (k === 'trending') {
+          playerWrap.className = 'hidden';
+          try { player.pause(); } catch (e) {}
+          loadList('/api/yt/search', 'Trending', 'trending');
+        } else if (k === 'watchlater') {
+          activeChannel = null; syncSubButtons(); setActiveNav('watchlater');
+          playerWrap.className = 'hidden'; try { player.pause(); } catch (e) {}
+          secTitle.textContent = 'Watch Later';
+          renderGrid(ytState.watch_later, 'No videos in Watch Later yet.');
+        } else if (k === 'history') {
+          activeChannel = null; syncSubButtons(); setActiveNav('history');
+          playerWrap.className = 'hidden'; try { player.pause(); } catch (e) {}
+          secTitle.textContent = 'Watch History';
+          renderGrid(ytState.history, 'No watch history yet.');
+        }
+      });
+    })(navBtns[n]);
+  }
+
   document.getElementById('sform').addEventListener('submit', function (e) {
     e.preventDefault();
     var q = (sinp.value || '').trim();
     sinp.blur();
-    if (!q) {
-      playerWrap.className = 'hidden';
-      loadList('/api/yt/search', 'Trending');
-      return;
-    }
+    if (!q) { openFeed(); return; }
     var vid = extractVideoId(q);
-    if (vid) {
-      playVideo(vid);
-      return;
-    }
-    loadList('/api/yt/search?q=' + encodeURIComponent(q), 'Search: ' + q);
+    if (vid) { playVideo(vid); return; }
+    loadList('/api/yt/search?q=' + encodeURIComponent(q), 'Search: ' + q, '');
   });
 
   document.getElementById('btn-home').addEventListener('click', function () {
-    try { player.pause(); } catch (e) {}
-    playerWrap.className = 'hidden';
     sinp.value = '';
-    loadList('/api/yt/search', 'Trending');
+    openFeed();
   });
 
   document.getElementById('vchan').addEventListener('click', function () {
-    if (!currentAuthorId) return;
-    loadList('/api/yt/channel/' + encodeURIComponent(currentAuthorId), 'Channel: ' + document.getElementById('vchan').textContent);
+    if (currentVideo && currentVideo.authorId) {
+      openChannel(currentVideo.authorId, currentVideo.author);
+    }
   });
+  btnSub.addEventListener('click', function () {
+    if (currentVideo && currentVideo.authorId) toggleSub(currentVideo.authorId, currentVideo.author);
+  });
+  btnChanSub.addEventListener('click', function () {
+    if (activeChannel && activeChannel.id) toggleSub(activeChannel.id, activeChannel.name);
+  });
+
+  function loadState(andOpenFeed) {
+    req('GET', '/api/yt/state', null, function (st, d) {
+      if (st === 401) { document.getElementById('auth').className = ''; return; }
+      if (st === 200 && d && d.ok) {
+        ytState = { subs: d.subs || [], watch_later: d.watch_later || [], history: d.history || [] };
+        renderSubsSidebar();
+        syncSubButtons();
+        if (andOpenFeed) openFeed();
+      }
+    });
+  }
 
   document.getElementById('auth-card').addEventListener('submit', function (e) {
     e.preventDefault();
@@ -374,7 +596,7 @@
           pw.value = '';
           err.textContent = '';
           document.getElementById('auth').className = 'hidden';
-          loadList('/api/yt/search', 'Trending');
+          loadState(true);
         }, 400);
       } else {
         err.textContent = (d && d.error) ? d.error : 'Wrong passcode';
@@ -383,7 +605,7 @@
     });
   });
 
-  loadList('/api/yt/search', 'Trending');
+  loadState(true);
 })();
 </script>
 </body>
