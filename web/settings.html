@@ -145,6 +145,23 @@
 
   <!-- General Behavior -->
   <div class="card">
+    <h2>Native YouTube (Invidious + SponsorBlock)</h2>
+    <p class="sub">Optional: point <code>/app/youtube</code> at an Invidious server for native iOS 12 HTML5 video playback, real audio, and automatic SponsorBlock skipping (0% Chromium RAM). Leave blank to use Chromium for YouTube.</p>
+    <form id="yt-form">
+      <div class="field">
+        <label for="yt-url">Invidious Base URL</label>
+        <input id="yt-url" class="inp" type="text" placeholder="e.g. https://invidious.local:3124">
+      </div>
+      <div class="field">
+        <label class="chk"><input id="yt-insecure" type="checkbox" checked> Allow self-signed HTTPS cert</label>
+        <label class="chk"><input id="yt-sb" type="checkbox" checked> Auto-skip SponsorBlock segments</label>
+      </div>
+      <button class="btn primary" type="submit">Save YouTube Settings</button>
+    </form>
+  </div>
+
+  <!-- General Behavior -->
+  <div class="card">
     <h2>Memory &amp; Search</h2>
     <form id="gen-form">
       <div class="inline">
@@ -319,6 +336,9 @@
     document.getElementById('gen-idle').value = state.idle_tab_minutes;
     document.getElementById('gen-search').value = state.search_url;
     document.getElementById('gen-dark').checked = (state.dark_mode !== false);
+    document.getElementById('yt-url').value = state.invidious_url || '';
+    document.getElementById('yt-insecure').checked = (state.invidious_insecure !== false);
+    document.getElementById('yt-sb').checked = (state.sponsorblock_yt !== false);
   }
 
   function loadAll() {
@@ -432,6 +452,17 @@
         toast('Added ' + name);
         loadAll();
       }
+    });
+  });
+
+  document.getElementById('yt-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    req('POST', '/api/settings', {
+      invidious_url: document.getElementById('yt-url').value.trim(),
+      invidious_insecure: !!document.getElementById('yt-insecure').checked,
+      sponsorblock_yt: !!document.getElementById('yt-sb').checked
+    }, function (st) {
+      if (st === 200) { toast('YouTube / Invidious settings saved'); loadAll(); }
     });
   });
 

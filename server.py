@@ -148,7 +148,13 @@ def _load_settings() -> dict:
                 return d
         except Exception:
             pass
-    return {"extensions": {}}
+    return {
+        "extensions": {},
+        "dark_mode": True,
+        "invidious_url": "",
+        "invidious_insecure": True,
+        "sponsorblock_yt": True,
+    }
 
 
 def _save_settings(cfg: dict):
@@ -909,6 +915,9 @@ async def api_settings_get(request: web.Request):
         "idle_tab_minutes": int(cfg.get("idle_tab_minutes", 15)),
         "search_url": cfg.get("search_url", "https://duckduckgo.com/?q={q}"),
         "dark_mode": bool(_load_settings().get("dark_mode", True)),
+        "invidious_url": str(_load_settings().get("invidious_url", "")),
+        "invidious_insecure": bool(_load_settings().get("invidious_insecure", True)),
+        "sponsorblock_yt": bool(_load_settings().get("sponsorblock_yt", True)),
         "apps": apps,
         "extensions": _list_extensions(),
         "system": {
@@ -986,6 +995,18 @@ async def api_settings_save(request: web.Request):
         for sess in list(hub.sessions.values()):
             if sess.cdp_ws and not sess.cdp_ws.closed:
                 await sess.apply_color_scheme()
+
+    if any(k in body for k in ("invidious_url", "invidious_insecure", "sponsorblock_yt")):
+        s = _load_settings()
+        if "invidious_url" in body:
+            u = str(body["invidious_url"] or "").strip().rstrip("/")
+            if not u or u.startswith("http://") or u.startswith("https://"):
+                s["invidious_url"] = u
+        if "invidious_insecure" in body:
+            s["invidious_insecure"] = bool(body["invidious_insecure"])
+        if "sponsorblock_yt" in body:
+            s["sponsorblock_yt"] = bool(body["sponsorblock_yt"])
+        _save_settings(s)
 
     return web.json_response({"ok": True, "restart_needed": ext_changed})
 
@@ -1154,6 +1175,12 @@ async def app_page_handler(request: web.Request):
     app_cfg, _ = _get_app(app_id)
     if not app_cfg:
         raise web.HTTPFound("/")
+    # If Invidious is configured, serve the native iOS 12 HTML5 YouTube PWA for /app/youtube
+    if app_id == "youtube" and _load_settings().get("invidious_url") and request.query.get("mode") != "chromium":
+        return web.FileResponse(
+            WEB_DIR / "youtube.html",
+            headers={"Cache-Control": "no-store, no-cache, must-revalidate"},
+        )
     html = (WEB_DIR / "index.html").read_text("utf-8")
     # Inject per-app PWA title, theme color, icon, and initial config cleanly
     html = html.replace("__APP_TITLE__", app_cfg["name"])
@@ -1196,6 +1223,208 @@ async def ws_handler(request: web.Request):
     return ws
 
 
+# ---- Native Invidious + SponsorBlock YouTube API ----
+def _invidious_cfg():
+    s = _load_settings()
+    base = str(s.get("invidious_url") or "").strip().rstrip("/")
+    ssl_opt = False if s.get("invidious_insecure", True) else None
+    sb = bool(s.get("sponsorblock_yt", True))
+    return base, ssl_opt, sb
+
+
+async def api_yt_search(request: web.Request):
+    if not _is_authed(request):
+        return web.json_response({"ok": False, "error": "Unauthorized"}, status=401)
+    base, ssl_opt, _ = _invidious_cfg()
+    if not base:
+        return web.json_response({"ok": False, "error": "Invidious URL not configured"}, status=400)
+    q = (request.query.get("q") or "").strip()
+    if q:
+        url = f"{base}/api/v1/search?q={urllib.parse.quote_plus(q)}&type=video"
+    else:
+        url = f"{base}/api/v1/trending"
+    try:
+        async with hub.http.get(url, ssl=ssl_opt, timeout=15) as r:
+            if r.status != 200:
+                return web.json_response({"ok": False, "error": f"Invidious HTTP {r.status}"}, status=502)
+            items = await r.json()
+    except Exception as e:
+        return web.json_response({"ok": False, "error": str(e)}, status=502)
+    out = []
+    for it in (items if isinstance(items, list) else [])[:30]:
+        vid = it.get("videoId")
+        if not vid:
+            continue
+        out.append({
+            "id": vid,
+            "title": it.get("title", ""),
+            "author": it.get("author", ""),
+            "authorId": it.get("authorId", ""),
+            "length": int(it.get("lengthSeconds") or 0),
+            "views": int(it.get("viewCount") or 0),
+            "published": it.get("publishedText", ""),
+        })
+    return web.json_response({"ok": True, "videos": out})
+
+
+async def api_yt_channel(request: web.Request):
+    if not _is_authed(request):
+        return web.json_response({"ok": False, "error": "Unauthorized"}, status=401)
+    base, ssl_opt, _ = _invidious_cfg()
+    cid = request.match_info.get("author_id", "")
+    if not base or not re.fullmatch(r"[a-zA-Z0-9_-]{8,64}", cid):
+        return web.json_response({"ok": False, "error": "Invalid channel"}, status=400)
+    try:
+        async with hub.http.get(f"{base}/api/v1/channels/{cid}/videos", ssl=ssl_opt, timeout=15) as r:
+            data = await r.json()
+    except Exception as e:
+        return web.json_response({"ok": False, "error": str(e)}, status=502)
+    vids = data.get("videos", []) if isinstance(data, dict) else (data if isinstance(data, list) else [])
+    out = []
+    for it in vids[:30]:
+        vid = it.get("videoId")
+        if not vid:
+            continue
+        out.append({
+            "id": vid,
+            "title": it.get("title", ""),
+            "author": it.get("author", ""),
+            "authorId": it.get("authorId", cid),
+            "length": int(it.get("lengthSeconds") or 0),
+            "views": int(it.get("viewCount") or 0),
+            "published": it.get("publishedText", ""),
+        })
+    return web.json_response({"ok": True, "videos": out})
+
+
+async def _fetch_sponsorblock(video_id: str):
+    cats = urllib.parse.quote('["sponsor","selfpromo","interaction","intro","outro"]')
+    url = f"https://sponsor.ajay.app/api/skipSegments?videoID={video_id}&categories={cats}"
+    try:
+        async with hub.http.get(url, timeout=2.5) as r:
+            if r.status != 200:
+                return []
+            arr = await r.json()
+            return [
+                {"start": float(x["segment"][0]), "end": float(x["segment"][1]), "cat": str(x.get("category", "sponsor"))}
+                for x in arr if isinstance(x.get("segment"), list) and len(x["segment"]) == 2
+            ]
+    except Exception:
+        return []
+
+
+async def api_yt_video(request: web.Request):
+    if not _is_authed(request):
+        return web.json_response({"ok": False, "error": "Unauthorized"}, status=401)
+    base, ssl_opt, sb_on = _invidious_cfg()
+    vid = request.match_info.get("video_id", "")
+    if not base or not re.fullmatch(r"[a-zA-Z0-9_-]{11}", vid):
+        return web.json_response({"ok": False, "error": "Invalid video ID"}, status=400)
+
+    sb_task = asyncio.create_task(_fetch_sponsorblock(vid)) if sb_on else None
+    try:
+        async with hub.http.get(f"{base}/api/v1/videos/{vid}?local=true", ssl=ssl_opt, timeout=20) as r:
+            if r.status != 200:
+                return web.json_response({"ok": False, "error": f"Invidious HTTP {r.status}"}, status=502)
+            d = await r.json()
+    except Exception as e:
+        return web.json_response({"ok": False, "error": str(e)}, status=502)
+
+    streams = []
+    for f in d.get("formatStreams", []) or []:
+        u = f.get("url") or ""
+        if not u:
+            continue
+        # Only proxy relative Invidious paths (/videoplayback?...) or direct URLs
+        if u.startswith("/"):
+            proxy_url = "/api/yt/stream?p=" + urllib.parse.quote(u, safe="")
+        else:
+            parsed = urllib.parse.urlparse(u)
+            rel = parsed.path + (("?" + parsed.query) if parsed.query else "")
+            proxy_url = "/api/yt/stream?p=" + urllib.parse.quote(rel, safe="")
+        streams.append({
+            "label": f.get("qualityLabel") or f.get("resolution") or "MP4",
+            "itag": str(f.get("itag", "")),
+            "url": proxy_url,
+        })
+    # Highest quality first
+    streams.reverse()
+
+    related = []
+    for it in (d.get("recommendedVideos") or [])[:16]:
+        rid = it.get("videoId")
+        if not rid:
+            continue
+        related.append({
+            "id": rid,
+            "title": it.get("title", ""),
+            "author": it.get("author", ""),
+            "authorId": it.get("authorId", ""),
+            "length": int(it.get("lengthSeconds") or 0),
+            "views": int(it.get("viewCount") or 0),
+        })
+
+    segments = await sb_task if sb_task else []
+    return web.json_response({
+        "ok": True,
+        "id": vid,
+        "title": d.get("title", ""),
+        "author": d.get("author", ""),
+        "authorId": d.get("authorId", ""),
+        "views": int(d.get("viewCount") or 0),
+        "published": d.get("publishedText", ""),
+        "description": (d.get("description") or "")[:2000],
+        "streams": streams,
+        "related": related,
+        "segments": segments,
+        "sponsorblock": sb_on,
+    })
+
+
+async def api_yt_thumb(request: web.Request):
+    base, ssl_opt, _ = _invidious_cfg()
+    vid = request.match_info.get("video_id", "")
+    if not base or not re.fullmatch(r"[a-zA-Z0-9_-]{11}", vid):
+        return web.Response(status=404)
+    try:
+        async with hub.http.get(f"{base}/vi/{vid}/mqdefault.jpg", ssl=ssl_opt, timeout=10) as r:
+            if r.status != 200:
+                return web.Response(status=r.status)
+            body = await r.read()
+            return web.Response(body=body, content_type="image/jpeg", headers={"Cache-Control": "public, max-age=86400"})
+    except Exception:
+        return web.Response(status=502)
+
+
+async def api_yt_stream(request: web.Request):
+    if not _is_authed(request):
+        return web.Response(status=401)
+    base, ssl_opt, _ = _invidious_cfg()
+    rel = request.query.get("p", "")
+    # Strict safety: only proxy Invidious /videoplayback or /latest_version paths
+    if not base or not (rel.startswith("/videoplayback?") or rel.startswith("/latest_version?")):
+        return web.Response(status=400, text="Invalid stream path")
+    upstream_headers = {}
+    if "Range" in request.headers:
+        upstream_headers["Range"] = request.headers["Range"]
+    try:
+        async with hub.http.get(base + rel, headers=upstream_headers, ssl=ssl_opt, timeout=None) as r:
+            resp_headers = {"Accept-Ranges": "bytes"}
+            for h in ("Content-Type", "Content-Length", "Content-Range"):
+                if h in r.headers:
+                    resp_headers[h] = r.headers[h]
+            resp = web.StreamResponse(status=r.status, headers=resp_headers)
+            await resp.prepare(request)
+            async for chunk in r.content.iter_chunked(65536):
+                await resp.write(chunk)
+            await resp.write_eof()
+            return resp
+    except (asyncio.CancelledError, ConnectionResetError):
+        return web.Response(status=499)
+    except Exception:
+        return web.Response(status=502)
+
+
 async def on_startup(app):
     await hub.start()
 
@@ -1226,6 +1455,11 @@ def create_app():
     app.router.add_post("/api/tabs/{app_id}/close", api_close_tab)
     app.router.add_post("/api/tabs/close-idle", api_tabs_close_idle)
     app.router.add_post("/api/chromium/restart", api_chromium_restart)
+    app.router.add_get("/api/yt/search", api_yt_search)
+    app.router.add_get("/api/yt/channel/{author_id}", api_yt_channel)
+    app.router.add_get("/api/yt/video/{video_id}", api_yt_video)
+    app.router.add_get("/api/yt/thumb/{video_id}", api_yt_thumb)
+    app.router.add_get("/api/yt/stream", api_yt_stream)
     app.router.add_get("/ws", ws_handler)
     app.router.add_static("/static", WEB_DIR)
     return app

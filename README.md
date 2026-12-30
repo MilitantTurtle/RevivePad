@@ -32,6 +32,7 @@ Manage PWA sites, toggle or install Chromium extensions, monitor container RAM, 
 - **Light on server RAM:** One shared Chromium process serves all PWAs. Screencasting stops automatically when no device is connected (<1% idle CPU), and non-pinned tabs auto-close after `idle_tab_minutes` (default 15 min) while preserving cookies and logins.
 - **Dark mode everywhere:** Both the Hub/Viewer/Settings UI and rendered websites default to dark mode (`prefers-color-scheme: dark`, toggleable in `/settings`).
 - **Ad & sponsor blocking out of the box:** Official **uBlock Origin Lite (MV3)** and **SponsorBlock (MV3)** are fetched at build time, apply to every tab/app, and can be toggled in `/settings`. You can also install extra extensions from the Chrome Web Store in Browser mode or by URL/ID in `/settings`.
+- **Optional Native YouTube (Invidious + SponsorBlock):** Point `/settings` at any self-hosted Invidious instance and `/app/youtube` automatically switches to a native iOS 12 HTML5 `<video>` player with hardware H.264 decoding, real iPad audio, zero Chromium RAM, and live SponsorBlock auto-skipping.
 - **Passcode lock:** First visit prompts you to set a passcode (stored as PBKDF2-SHA256 + random salt in `data/auth.json`, never plaintext).
 
 ---

@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="YouTube">
+<meta name="theme-color" content="#18191c">
+<link rel="apple-touch-icon" href="/icon/youtube.png">
+<link rel="manifest" href="/manifest/youtube.webmanifest">
+<title>YouTube — RevivePad</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #141518; color: #eef2f6;
+    font-family: -apple-system, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-text-size-adjust: 100%; height: 100%; }
+  .hidden { display: none !important; }
+  /* Top search bar */
+  .bar { position: -webkit-sticky; position: sticky; top: 0; z-index: 40; background: #1b1c20;
+    border-bottom: 1px solid rgba(255,255,255,.1); padding: 10px 12px;
+    display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
+  .logo { font-size: 17px; font-weight: 800; color: #ff3b30; margin-right: 10px; cursor: pointer; white-space: nowrap; }
+  .sform { -webkit-flex: 1 1 auto; flex: 1 1 auto; display: -webkit-flex; display: flex; min-width: 0; }
+  .sinp { -webkit-flex: 1 1 auto; flex: 1 1 auto; min-width: 0; height: 38px; padding: 0 12px;
+    border-radius: 10px; border: 1px solid rgba(255,255,255,.16); background: #101114; color: #fff;
+    font-size: 16px; font-family: inherit; box-sizing: border-box; -webkit-appearance: none; }
+  .sinp:focus { outline: none; border-color: #ff3b30; }
+  .btn { height: 38px; padding: 0 13px; margin-left: 7px; border-radius: 10px; border: 1px solid rgba(255,255,255,.14);
+    background: #2b2d31; color: #eef2f6; font-size: 14px; font-weight: 600; font-family: inherit;
+    cursor: pointer; text-decoration: none; line-height: 36px; box-sizing: border-box; white-space: nowrap; }
+  .btn.red { background: #dc2626; border-color: #dc2626; color: #fff; }
+  .btn.on { background: #5865f2; border-color: #7983f5; color: #fff; }
+  .btn.sm { height: 32px; line-height: 30px; padding: 0 10px; font-size: 13px; border-radius: 8px; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 14px 14px 40px; box-sizing: border-box; }
+  /* Player section */
+  #player-wrap { margin-bottom: 20px; }
+  .vframe { width: 100%; background: #000; border-radius: 14px; overflow: hidden; }
+  #player { width: 100%; max-height: 62vh; display: block; background: #000; }
+  .vtitle { margin: 12px 0 6px; font-size: 19px; font-weight: 700; line-height: 1.3; }
+  .vmeta { display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap;
+    -webkit-align-items: center; align-items: center; -webkit-justify-content: space-between; justify-content: space-between;
+    font-size: 13.5px; color: rgba(238,242,246,.7); margin-bottom: 10px; }
+  .chan { color: #60a5fa; font-weight: 600; cursor: pointer; margin-right: 10px; }
+  .ctrls { display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; -webkit-align-items: center; align-items: center; }
+  .ctrls .btn { margin: 4px 6px 4px 0; }
+  .desc { background: #1e2025; border-radius: 12px; padding: 12px 14px; font-size: 13.5px;
+    color: rgba(238,242,246,.8); white-space: pre-wrap; line-height: 1.45; margin-top: 8px; }
+  /* Video grid */
+  .sec-title { margin: 6px 0 12px; font-size: 16px; font-weight: 700; color: rgba(238,242,246,.88); }
+  .grid { display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; margin: -7px; }
+  .card { width: 31.3%; min-width: 220px; -webkit-flex: 1 1 240px; flex: 1 1 240px; max-width: 340px;
+    margin: 7px; background: #1e2025; border: 1px solid rgba(255,255,255,.08); border-radius: 14px;
+    overflow: hidden; cursor: pointer; }
+  .card:active { background: #282b32; }
+  .tbox { position: relative; width: 100%; padding-top: 56.25%; background: #0d0e11; }
+  .tbox img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+  .dur { position: absolute; right: 6px; bottom: 6px; padding: 2px 6px; border-radius: 5px;
+    background: rgba(0,0,0,.82); color: #fff; font-size: 11.5px; font-weight: 600; }
+  .cbody { padding: 10px 11px 12px; }
+  .ctitle { font-size: 14px; font-weight: 600; line-height: 1.3; max-height: 36px; overflow: hidden; margin-bottom: 5px; }
+  .cmeta { font-size: 12px; color: rgba(238,242,246,.6); }
+  .msg { padding: 28px 16px; text-align: center; color: rgba(238,242,246,.65); font-size: 15px; }
+  .toast { position: fixed; left: 50%; bottom: 20px; -webkit-transform: translateX(-50%); transform: translateX(-50%);
+    padding: 9px 16px; border-radius: 12px; background: rgba(17,18,20,.95); border: 1px solid rgba(255,255,255,.18);
+    color: #fff; font-size: 14px; z-index: 300; }
+  /* Auth modal */
+  #auth { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 200; background: rgba(15,16,19,.92);
+    display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
+    -webkit-justify-content: center; justify-content: center; padding: 18px; }
+  #auth-card { width: 340px; max-width: 100%; background: #232428; border: 1px solid rgba(255,255,255,.12);
+    border-radius: 18px; padding: 22px; text-align: center; box-sizing: border-box; }
+  #auth-card h2 { margin: 0 0 8px; font-size: 20px; }
+  #auth-err { min-height: 18px; margin-top: 8px; font-size: 13px; color: #f87171; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <div id="btn-home" class="logo">YouTube</div>
+  <form id="sform" class="sform" autocomplete="off">
+    <input id="sinp" class="sinp" type="search" placeholder="Search YouTube or paste video link...">
+    <button class="btn red" type="submit">Go</button>
+  </form>
+  <a class="btn" href="/">Hub</a>
+  <a class="btn" href="/app/youtube?mode=chromium" title="Open full YouTube in Chromium">Web</a>
+</div>
+
+<div class="wrap">
+  <div id="player-wrap" class="hidden">
+    <div class="vframe">
+      <video id="player" controls playsinline webkit-playsinline preload="auto"></video>
+    </div>
+    <div id="vtitle" class="vtitle"></div>
+    <div class="vmeta">
+      <div><span id="vchan" class="chan"></span><span id="vstats"></span></div>
+      <div id="vctrls" class="ctrls"></div>
+    </div>
+    <div id="vdesc" class="desc hidden"></div>
+  </div>
+
+  <div id="sec-title" class="sec-title">Trending</div>
+  <div id="grid" class="grid"></div>
+  <div id="msg" class="msg hidden"></div>
+</div>
+
+<div id="auth" class="hidden">
+  <form id="auth-card">
+    <h2>Unlock YouTube</h2>
+    <p style="font-size:13.5px;color:rgba(238,242,246,.65);margin:0 0 14px">Enter your RevivePad passcode.</p>
+    <input id="auth-pw" class="sinp" type="password" placeholder="Passcode" required style="width:100%;margin-bottom:12px">
+    <button class="btn red" type="submit" style="width:100%;margin:0;height:44px;line-height:42px">Unlock</button>
+    <div id="auth-err"></div>
+  </form>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script>
+(function () {
+  'use strict';
+  var TOK_KEY = 'ipd-auth-tok';
+  var player = document.getElementById('player');
+  var playerWrap = document.getElementById('player-wrap');
+  var gridEl = document.getElementById('grid');
+  var msgEl = document.getElementById('msg');
+  var secTitle = document.getElementById('sec-title');
+  var sinp = document.getElementById('sinp');
+
+  var currentSegments = [];
+  var sbEnabled = true;
+  var lastSkipKey = '';
+  var currentAuthorId = '';
+
+  function readTok() {
+    try { return sessionStorage.getItem(TOK_KEY) || localStorage.getItem(TOK_KEY) || ''; } catch (e) { return ''; }
+  }
+  function saveTok(tok) {
+    try { localStorage.setItem(TOK_KEY, tok); } catch (e) {}
+  }
+  function toast(txt) {
+    var el = document.getElementById('toast');
+    el.textContent = txt;
+    el.className = 'toast';
+    setTimeout(function () { el.className = 'toast hidden'; }, 2600);
+  }
+  function esc(s) {
+    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function fmtDur(sec) {
+    sec = parseInt(sec || 0, 10);
+    if (!sec) return '';
+    var h = Math.floor(sec / 3600);
+    var m = Math.floor((sec % 3600) / 60);
+    var s = sec % 60;
+    return (h ? (h + ':' + (m < 10 ? '0' : '')) : '') + m + ':' + (s < 10 ? '0' : '') + s;
+  }
+  function fmtViews(v) {
+    v = parseInt(v || 0, 10);
+    if (!v) return '';
+    if (v >= 1000000) return (v / 1000000).toFixed(1) + 'M views';
+    if (v >= 1000) return Math.round(v / 1000) + 'K views';
+    return v + ' views';
+  }
+  function req(method, url, body, cb) {
+    var x = new XMLHttpRequest();
+    x.open(method, url);
+    x.timeout = 22000;
+    var tok = readTok();
+    if (tok) x.setRequestHeader('X-IPD-Auth', tok);
+    if (body !== null) x.setRequestHeader('Content-Type', 'application/json');
+    x.onload = function () {
+      var d = null;
+      try { d = JSON.parse(x.responseText); } catch (e) {}
+      cb(x.status, d);
+    };
+    x.onerror = x.ontimeout = function () { cb(0, null); };
+    x.send(body !== null ? JSON.stringify(body) : null);
+  }
+
+  function showMsg(txt) {
+    msgEl.textContent = txt || '';
+    msgEl.className = txt ? 'msg' : 'msg hidden';
+  }
+
+  function renderGrid(list) {
+    if (!list || !list.length) {
+      gridEl.innerHTML = '';
+      showMsg('No videos found.');
+      return;
+    }
+    showMsg('');
+    var h = '';
+    for (var i = 0; i < list.length; i++) {
+      var v = list[i];
+      var dur = fmtDur(v.length);
+      var meta = esc(v.author) + (v.views ? (' &middot; ' + fmtViews(v.views)) : '') + (v.published ? (' &middot; ' + esc(v.published)) : '');
+      h += '<div class="card" data-vid="' + esc(v.id) + '">' +
+        '<div class="tbox"><img src="/api/yt/thumb/' + encodeURIComponent(v.id) + '" alt="">' +
+        (dur ? ('<span class="dur">' + dur + '</span>') : '') + '</div>' +
+        '<div class="cbody"><div class="ctitle">' + esc(v.title) + '</div><div class="cmeta">' + meta + '</div></div></div>';
+    }
+    gridEl.innerHTML = h;
+    var cards = gridEl.querySelectorAll('.card[data-vid]');
+    for (var j = 0; j < cards.length; j++) {
+      (function (c) {
+        c.addEventListener('click', function () {
+          playVideo(c.getAttribute('data-vid'));
+        });
+      })(cards[j]);
+    }
+  }
+
+  function loadList(url, title) {
+    secTitle.textContent = title;
+    gridEl.innerHTML = '';
+    showMsg('Loading...');
+    req('GET', url, null, function (st, d) {
+      if (st === 401) { document.getElementById('auth').className = ''; return; }
+      if (st !== 200 || !d || !d.ok) {
+        showMsg((d && d.error) ? d.error : 'Could not reach Invidious.');
+        return;
+      }
+      renderGrid(d.videos);
+    });
+  }
+
+  function setStream(streamUrl, resumeAt) {
+    var tok = readTok();
+    var full = streamUrl + (tok ? ('&token=' + encodeURIComponent(tok)) : '');
+    player.src = full;
+    player.load();
+    if (resumeAt && resumeAt > 1) {
+      var onMeta = function () {
+        player.removeEventListener('loadedmetadata', onMeta);
+        try { player.currentTime = resumeAt; } catch (e) {}
+        try { player.play(); } catch (e) {}
+      };
+      player.addEventListener('loadedmetadata', onMeta);
+    } else {
+      try { player.play(); } catch (e) {}
+    }
+  }
+
+  function playVideo(vid) {
+    window.scrollTo(0, 0);
+    playerWrap.className = '';
+    document.getElementById('vtitle').textContent = 'Loading video...';
+    document.getElementById('vchan').textContent = '';
+    document.getElementById('vstats').textContent = '';
+    document.getElementById('vctrls').innerHTML = '';
+    document.getElementById('vdesc').className = 'desc hidden';
+    currentSegments = [];
+    lastSkipKey = '';
+
+    req('GET', '/api/yt/video/' + encodeURIComponent(vid), null, function (st, d) {
+      if (st === 401) { document.getElementById('auth').className = ''; return; }
+      if (st !== 200 || !d || !d.ok) {
+        document.getElementById('vtitle').textContent = (d && d.error) ? d.error : 'Failed to load video';
+        return;
+      }
+      document.getElementById('vtitle').textContent = d.title || '';
+      currentAuthorId = d.authorId || '';
+      document.getElementById('vchan').textContent = d.author || '';
+      document.getElementById('vstats').textContent = (d.views ? fmtViews(d.views) : '') + (d.published ? (' · ' + d.published) : '');
+      document.getElementById('vdesc').textContent = d.description || '';
+      currentSegments = d.segments || [];
+      sbEnabled = (d.sponsorblock !== false);
+
+      var ch = '';
+      for (var i = 0; i < (d.streams || []).length; i++) {
+        var s = d.streams[i];
+        ch += '<button class="btn sm' + (i === 0 ? ' on' : '') + '" data-stream="' + esc(s.url) + '" type="button">' + esc(s.label) + '</button>';
+      }
+      ch += '<button id="btn-sb" class="btn sm' + (sbEnabled ? ' on' : '') + '" type="button">SponsorBlock: ' + (sbEnabled ? 'ON' : 'OFF') + (currentSegments.length ? (' (' + currentSegments.length + ')') : '') + '</button>';
+      ch += '<button id="btn-desc" class="btn sm" type="button">Description</button>';
+      document.getElementById('vctrls').innerHTML = ch;
+
+      var sbtns = document.querySelectorAll('[data-stream]');
+      for (var k = 0; k < sbtns.length; k++) {
+        (function (b) {
+          b.addEventListener('click', function () {
+            var pos = player.currentTime || 0;
+            for (var m = 0; m < sbtns.length; m++) sbtns[m].className = 'btn sm';
+            b.className = 'btn sm on';
+            setStream(b.getAttribute('data-stream'), pos);
+          });
+        })(sbtns[k]);
+      }
+      var sbBtn = document.getElementById('btn-sb');
+      sbBtn.addEventListener('click', function () {
+        sbEnabled = !sbEnabled;
+        sbBtn.className = sbEnabled ? 'btn sm on' : 'btn sm';
+        sbBtn.textContent = 'SponsorBlock: ' + (sbEnabled ? 'ON' : 'OFF') + (currentSegments.length ? (' (' + currentSegments.length + ')') : '');
+      });
+      document.getElementById('btn-desc').addEventListener('click', function () {
+        var el = document.getElementById('vdesc');
+        el.className = el.className.indexOf('hidden') >= 0 ? 'desc' : 'desc hidden';
+      });
+
+      if (d.streams && d.streams.length) {
+        setStream(d.streams[0].url, 0);
+      } else {
+        toast('No direct MP4 stream available for this video');
+      }
+      if (d.related && d.related.length) {
+        secTitle.textContent = 'Up Next';
+        renderGrid(d.related);
+      }
+    });
+  }
+
+  /* Live SponsorBlock auto-skip */
+  player.addEventListener('timeupdate', function () {
+    if (!sbEnabled || !currentSegments.length) return;
+    var t = player.currentTime;
+    for (var i = 0; i < currentSegments.length; i++) {
+      var seg = currentSegments[i];
+      if (t >= seg.start && t < seg.end - 0.3) {
+        var key = seg.start + '-' + seg.end;
+        if (lastSkipKey === key) return;
+        lastSkipKey = key;
+        try { player.currentTime = seg.end; } catch (e) {}
+        toast('Skipped ' + seg.cat + ' (' + Math.round(seg.end - seg.start) + 's)');
+        return;
+      }
+    }
+  });
+
+  function extractVideoId(str) {
+    var m = /(?:v=|youtu\.be\/|shorts\/)([a-zA-Z0-9_-]{11})/.exec(str);
+    if (m) return m[1];
+    if (/^[a-zA-Z0-9_-]{11}$/.test(str)) return str;
+    return '';
+  }
+
+  document.getElementById('sform').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var q = (sinp.value || '').trim();
+    sinp.blur();
+    if (!q) {
+      playerWrap.className = 'hidden';
+      loadList('/api/yt/search', 'Trending');
+      return;
+    }
+    var vid = extractVideoId(q);
+    if (vid) {
+      playVideo(vid);
+      return;
+    }
+    loadList('/api/yt/search?q=' + encodeURIComponent(q), 'Search: ' + q);
+  });
+
+  document.getElementById('btn-home').addEventListener('click', function () {
+    try { player.pause(); } catch (e) {}
+    playerWrap.className = 'hidden';
+    sinp.value = '';
+    loadList('/api/yt/search', 'Trending');
+  });
+
+  document.getElementById('vchan').addEventListener('click', function () {
+    if (!currentAuthorId) return;
+    loadList('/api/yt/channel/' + encodeURIComponent(currentAuthorId), 'Channel: ' + document.getElementById('vchan').textContent);
+  });
+
+  document.getElementById('auth-card').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var pw = document.getElementById('auth-pw');
+    var err = document.getElementById('auth-err');
+    req('POST', '/api/auth/login', { pin: pw.value, remember: true }, function (st, d) {
+      if (st === 200 && d && d.ok) {
+        pw.blur();
+        setTimeout(function () {
+          saveTok(d.token || '');
+          pw.value = '';
+          err.textContent = '';
+          document.getElementById('auth').className = 'hidden';
+          loadList('/api/yt/search', 'Trending');
+        }, 400);
+      } else {
+        err.textContent = (d && d.error) ? d.error : 'Wrong passcode';
+        pw.value = '';
+      }
+    });
+  });
+
+  loadList('/api/yt/search', 'Trending');
+})();
+</script>
+</body>
+</html>
