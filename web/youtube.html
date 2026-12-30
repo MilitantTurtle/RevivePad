@@ -386,9 +386,7 @@
   }
 
   function setStream(streamUrl, resumeAt) {
-    var tok = readTok();
-    var full = streamUrl + (tok ? ('&token=' + encodeURIComponent(tok)) : '');
-    player.src = full;
+    player.src = streamUrl;
     player.load();
     if (resumeAt && resumeAt > 1) {
       var onMeta = function () {
@@ -399,6 +397,31 @@
       player.addEventListener('loadedmetadata', onMeta);
     } else {
       try { player.play(); } catch (e) {}
+    }
+  }
+
+  function attachCaptions(caps) {
+    /* Remove previous <track> elements */
+    var old = player.querySelectorAll('track');
+    for (var i = 0; i < old.length; i++) {
+      player.removeChild(old[i]);
+    }
+    for (var j = 0; j < (caps || []).length; j++) {
+      var c = caps[j];
+      var tr = document.createElement('track');
+      tr.kind = 'subtitles';
+      tr.label = c.label || c.lang || 'Subtitles';
+      tr.srclang = c.lang || 'en';
+      tr.src = c.url;
+      player.appendChild(tr);
+    }
+  }
+
+  function setCaptionIndex(idx) {
+    var tracks = player.textTracks;
+    if (!tracks) return;
+    for (var i = 0; i < tracks.length; i++) {
+      tracks[i].mode = (i === idx) ? 'showing' : 'disabled';
     }
   }
 
@@ -437,15 +460,39 @@
       });
 
       var wlSaved = isWatchLater(d.id);
+      var caps = d.captions || [];
+      attachCaptions(caps);
+      var capIdx = -1;
+
       var ch = '';
       for (var i = 0; i < (d.streams || []).length; i++) {
         var s = d.streams[i];
         ch += '<button class="btn sm' + (i === 0 ? ' on' : '') + '" data-stream="' + esc(s.url) + '" type="button">' + esc(s.label) + '</button>';
       }
+      if (caps.length) {
+        ch += '<button id="btn-cc" class="btn sm" type="button">CC: Off</button>';
+      } else {
+        ch += '<button class="btn sm" type="button" disabled style="opacity:.45">No CC</button>';
+      }
       ch += '<button id="btn-wl" class="btn sm' + (wlSaved ? ' on' : '') + '" type="button">' + (wlSaved ? 'Saved' : '+ Watch Later') + '</button>';
       ch += '<button id="btn-sb" class="btn sm' + (sbEnabled ? ' on' : '') + '" type="button">SponsorBlock: ' + (sbEnabled ? 'ON' : 'OFF') + (currentSegments.length ? (' (' + currentSegments.length + ')') : '') + '</button>';
       ch += '<button id="btn-desc" class="btn sm" type="button">Description</button>';
       document.getElementById('vctrls').innerHTML = ch;
+
+      var ccBtn = document.getElementById('btn-cc');
+      if (ccBtn) {
+        ccBtn.addEventListener('click', function () {
+          capIdx = (capIdx + 1 >= caps.length) ? -1 : (capIdx + 1);
+          setCaptionIndex(capIdx);
+          if (capIdx >= 0) {
+            ccBtn.className = 'btn sm on';
+            ccBtn.textContent = 'CC: ' + (caps[capIdx].label || caps[capIdx].lang);
+          } else {
+            ccBtn.className = 'btn sm';
+            ccBtn.textContent = 'CC: Off';
+          }
+        });
+      }
 
       var sbtns = document.querySelectorAll('[data-stream]');
       for (var k = 0; k < sbtns.length; k++) {

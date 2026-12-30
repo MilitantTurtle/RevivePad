@@ -1522,25 +1522,42 @@ async def api_yt_video(request: web.Request):
     except Exception as e:
         return web.json_response({"ok": False, "error": str(e)}, status=502)
 
+    # Issue a signed token directly into stream/caption URLs so iOS AVPlayer (which drops cookies) plays cleanly
+    auth_cfg = _load_auth()
+    media_tok = _make_token(auth_cfg["secret"], ttl_days=1) if auth_cfg else ""
+    tok_q = ("&token=" + urllib.parse.quote(media_tok, safe="")) if media_tok else ""
+
     streams = []
     for f in d.get("formatStreams", []) or []:
         u = f.get("url") or ""
         if not u:
             continue
-        # Only proxy relative Invidious paths (/videoplayback?...) or direct URLs
         if u.startswith("/"):
-            proxy_url = "/api/yt/stream?p=" + urllib.parse.quote(u, safe="")
+            proxy_url = "/api/yt/stream?p=" + urllib.parse.quote(u, safe="") + tok_q
         else:
             parsed = urllib.parse.urlparse(u)
             rel = parsed.path + (("?" + parsed.query) if parsed.query else "")
-            proxy_url = "/api/yt/stream?p=" + urllib.parse.quote(rel, safe="")
+            proxy_url = "/api/yt/stream?p=" + urllib.parse.quote(rel, safe="") + tok_q
         streams.append({
             "label": f.get("qualityLabel") or f.get("resolution") or "MP4",
             "itag": str(f.get("itag", "")),
             "url": proxy_url,
         })
-    # Highest quality first
     streams.reverse()
+
+    captions = []
+    for c in d.get("captions", []) or []:
+        cu = c.get("url") or ""
+        if not cu.startswith("/api/v1/captions/"):
+            continue
+        lang = str(c.get("language_code") or c.get("languageCode") or "en")
+        captions.append({
+            "label": str(c.get("label") or lang),
+            "lang": lang,
+            "url": "/api/yt/caption?p=" + urllib.parse.quote(cu, safe="") + tok_q,
+        })
+    # Sort English captions to the front for quick toggling
+    captions.sort(key=lambda x: (0 if x["lang"].lower().startswith("en") else 1, x["label"]))
 
     related = []
     for it in (d.get("recommendedVideos") or [])[:16]:
@@ -1567,6 +1584,7 @@ async def api_yt_video(request: web.Request):
         "published": d.get("publishedText", ""),
         "description": (d.get("description") or "")[:2000],
         "streams": streams,
+        "captions": captions,
         "related": related,
         "segments": segments,
         "sponsorblock": sb_on,
@@ -1588,6 +1606,28 @@ async def api_yt_thumb(request: web.Request):
         return web.Response(status=502)
 
 
+async def api_yt_caption(request: web.Request):
+    if not _is_authed(request):
+        return web.Response(status=401)
+    base, ssl_opt, _ = _invidious_cfg()
+    rel = request.query.get("p", "")
+    if not base or not rel.startswith("/api/v1/captions/"):
+        return web.Response(status=400, text="Invalid caption path")
+    try:
+        async with hub.http.get(base + rel, ssl=ssl_opt, timeout=10) as r:
+            if r.status != 200:
+                return web.Response(status=r.status)
+            body = await r.read()
+            return web.Response(
+                body=body,
+                content_type="text/vtt",
+                charset="utf-8",
+                headers={"Cache-Control": "public, max-age=3600"},
+            )
+    except Exception:
+        return web.Response(status=502)
+
+
 async def api_yt_stream(request: web.Request):
     if not _is_authed(request):
         return web.Response(status=401)
@@ -1599,21 +1639,24 @@ async def api_yt_stream(request: web.Request):
     upstream_headers = {}
     if "Range" in request.headers:
         upstream_headers["Range"] = request.headers["Range"]
+    method = "HEAD" if request.method == "HEAD" else "GET"
     try:
-        async with hub.http.get(base + rel, headers=upstream_headers, ssl=ssl_opt, timeout=None) as r:
+        async with hub.http.request(method, base + rel, headers=upstream_headers, ssl=ssl_opt, timeout=None) as r:
             resp_headers = {"Accept-Ranges": "bytes"}
             for h in ("Content-Type", "Content-Length", "Content-Range"):
                 if h in r.headers:
                     resp_headers[h] = r.headers[h]
             resp = web.StreamResponse(status=r.status, headers=resp_headers)
             await resp.prepare(request)
-            async for chunk in r.content.iter_chunked(65536):
-                await resp.write(chunk)
+            if method != "HEAD":
+                async for chunk in r.content.iter_chunked(65536):
+                    await resp.write(chunk)
             await resp.write_eof()
             return resp
     except (asyncio.CancelledError, ConnectionResetError):
         return web.Response(status=499)
-    except Exception:
+    except Exception as e:
+        print(f"[yt/stream] error: {e}")
         return web.Response(status=502)
 
 
@@ -1657,6 +1700,7 @@ def create_app():
     app.router.add_get("/api/yt/channel/{author_id}", api_yt_channel)
     app.router.add_get("/api/yt/video/{video_id}", api_yt_video)
     app.router.add_get("/api/yt/thumb/{video_id}", api_yt_thumb)
+    app.router.add_get("/api/yt/caption", api_yt_caption)
     app.router.add_get("/api/yt/stream", api_yt_stream)
     app.router.add_get("/ws", ws_handler)
     app.router.add_static("/static", WEB_DIR)
