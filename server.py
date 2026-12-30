@@ -41,6 +41,8 @@ MOBILE_UA = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML,
 
 _fail_log = {}
 _icon_cache = {}
+_hls_jobs = {}  # job_id -> {"dir": Path, "proc": Process, "ts": float, "v_url": str, "a_url": str}
+HLS_ROOT = Path("/tmp/revivepad-hls")
 
 # Tiny 5x7 bitmap glyphs for crisp auto-generated Home Screen icons (no Pillow needed)
 _FONT_5X7 = {
@@ -1528,22 +1530,49 @@ async def api_yt_video(request: web.Request):
     tok_q = ("&token=" + urllib.parse.quote(media_tok, safe="")) if media_tok else ""
 
     streams = []
-    for f in d.get("formatStreams", []) or []:
+    # 1) Adaptive H.264 (avc1) + AAC (mp4a) via zero-transcode ffmpeg HLS remux (unlocks 720p/1080p & videos without formatStreams)
+    adaptive = d.get("adaptiveFormats", []) or []
+    best_audio = None
+    for af in adaptive:
+        t = (af.get("type") or "").lower()
+        if "audio/mp4" in t and "mp4a" in t and af.get("url"):
+            if not best_audio or int(af.get("bitrate") or 0) > int(best_audio.get("bitrate") or 0):
+                best_audio = af
+    if best_audio:
+        a_rel = _to_rel_path(best_audio["url"])
+        seen_q = set()
+        h264_list = []
+        for vf in adaptive:
+            t = (vf.get("type") or "").lower()
+            ql = str(vf.get("qualityLabel") or "")
+            if "video/mp4" in t and "avc1" in t and vf.get("url") and ql:
+                # Prefer 1080p, 720p, 480p, 360p (cap at 1080p for iPad Air 1 A7 decoder)
+                m = re.match(r"(\d+)", ql)
+                height = int(m.group(1)) if m else 0
+                if 360 <= height <= 1080 and ql not in seen_q:
+                    seen_q.add(ql)
+                    h264_list.append((height, ql, _to_rel_path(vf["url"]), str(vf.get("itag", ""))))
+        # Sort 720p first (sweet spot for iPad Air 1), then 1080p, 480p, 360p
+        h264_list.sort(key=lambda x: (0 if x[0] == 720 else (1 if x[0] == 1080 else (2 if x[0] == 480 else 3)), -x[0]))
+        for height, ql, v_rel, itag in h264_list:
+            job_id = _register_hls_job(vid, itag, v_rel, a_rel)
+            streams.append({
+                "label": ql + " HD",
+                "itag": itag,
+                "url": f"/api/yt/hls/{job_id}/index.m3u8?{tok_q.lstrip('&')}",
+            })
+
+    # 2) Legacy muxed formatStreams (instant MP4 fallback)
+    for f in reversed(d.get("formatStreams", []) or []):
         u = f.get("url") or ""
         if not u:
             continue
-        if u.startswith("/"):
-            proxy_url = "/api/yt/stream?p=" + urllib.parse.quote(u, safe="") + tok_q
-        else:
-            parsed = urllib.parse.urlparse(u)
-            rel = parsed.path + (("?" + parsed.query) if parsed.query else "")
-            proxy_url = "/api/yt/stream?p=" + urllib.parse.quote(rel, safe="") + tok_q
+        rel = _to_rel_path(u)
         streams.append({
-            "label": f.get("qualityLabel") or f.get("resolution") or "MP4",
+            "label": (f.get("qualityLabel") or f.get("resolution") or "MP4"),
             "itag": str(f.get("itag", "")),
-            "url": proxy_url,
+            "url": "/api/yt/stream?p=" + urllib.parse.quote(rel, safe="") + tok_q,
         })
-    streams.reverse()
 
     captions = []
     for c in d.get("captions", []) or []:
@@ -1604,6 +1633,104 @@ async def api_yt_thumb(request: web.Request):
             return web.Response(body=body, content_type="image/jpeg", headers={"Cache-Control": "public, max-age=86400"})
     except Exception:
         return web.Response(status=502)
+
+
+def _to_rel_path(u: str) -> str:
+    if u.startswith("/"):
+        return u
+    parsed = urllib.parse.urlparse(u)
+    return parsed.path + (("?" + parsed.query) if parsed.query else "")
+
+
+def _register_hls_job(vid: str, itag: str, v_rel: str, a_rel: str) -> str:
+    job_id = hashlib.sha1(f"{vid}:{itag}".encode()).hexdigest()[:12]
+    # Clean up old jobs (keep at most 3)
+    now = time.time()
+    for jid, info in list(_hls_jobs.items()):
+        if jid != job_id and (now - info.get("ts", 0) > 1200 or len(_hls_jobs) > 4):
+            proc = info.get("proc")
+            if proc and proc.returncode is None:
+                try:
+                    proc.terminate()
+                except Exception:
+                    pass
+            shutil.rmtree(info["dir"], ignore_errors=True)
+            _hls_jobs.pop(jid, None)
+    if job_id not in _hls_jobs:
+        _hls_jobs[job_id] = {"dir": HLS_ROOT / job_id, "proc": None, "ts": now, "v_rel": v_rel, "a_rel": a_rel}
+    else:
+        _hls_jobs[job_id]["ts"] = now
+        _hls_jobs[job_id]["v_rel"] = v_rel
+        _hls_jobs[job_id]["a_rel"] = a_rel
+    return job_id
+
+
+async def _ensure_hls_started(job_id: str):
+    info = _hls_jobs.get(job_id)
+    if not info:
+        return None
+    info["ts"] = time.time()
+    m3u8 = info["dir"] / "index.m3u8"
+    if info["proc"] is None and not m3u8.exists():
+        # Stop other active ffmpeg remuxes to keep CPU/RAM tiny
+        for jid, other in list(_hls_jobs.items()):
+            if jid != job_id and other.get("proc") and other["proc"].returncode is None:
+                try:
+                    other["proc"].terminate()
+                except Exception:
+                    pass
+                other["proc"] = None
+        shutil.rmtree(info["dir"], ignore_errors=True)
+        info["dir"].mkdir(parents=True, exist_ok=True)
+        base, _, _ = _invidious_cfg()
+        v_url = base + info["v_rel"]
+        a_url = base + info["a_rel"]
+        cmd = [
+            "ffmpeg", "-hide_banner", "-loglevel", "error",
+            "-tls_verify", "0", "-i", v_url,
+            "-tls_verify", "0", "-i", a_url,
+            "-map", "0:v:0", "-map", "1:a:0",
+            "-c:v", "copy", "-c:a", "copy",
+            "-f", "hls",
+            "-hls_time", "4",
+            "-hls_list_size", "0",
+            "-hls_playlist_type", "event",
+            "-hls_flags", "independent_segments",
+            "-hls_segment_filename", str(info["dir"] / "seg_%05d.ts"),
+            str(m3u8),
+        ]
+        info["proc"] = await asyncio.create_subprocess_exec(*cmd)
+    # Wait up to 12s for first segment + playlist to appear
+    for _ in range(60):
+        if m3u8.exists() and (info["dir"] / "seg_00000.ts").exists():
+            return info
+        if info["proc"] and info["proc"].returncode is not None:
+            return None
+        await asyncio.sleep(0.2)
+    return info if m3u8.exists() else None
+
+
+async def api_yt_hls(request: web.Request):
+    if not _is_authed(request):
+        return web.Response(status=401)
+    job_id = request.match_info.get("job_id", "")
+    fname = request.match_info.get("fname", "")
+    if not re.fullmatch(r"[a-f0-9]{12}", job_id) or not re.fullmatch(r"(index\.m3u8|seg_\d{5}\.ts)", fname):
+        return web.Response(status=400)
+    info = await _ensure_hls_started(job_id) if fname == "index.m3u8" else _hls_jobs.get(job_id)
+    if not info:
+        return web.Response(status=502, text="Remux failed")
+    fpath = info["dir"] / fname
+    if not fpath.is_file():
+        return web.Response(status=404)
+    if fname == "index.m3u8":
+        tok = request.query.get("token", "")
+        txt = fpath.read_text("utf-8")
+        if tok:
+            tok_q = "?token=" + urllib.parse.quote(tok, safe="")
+            txt = re.sub(r"(seg_\d{5}\.ts)", r"\1" + tok_q, txt)
+        return web.Response(text=txt, content_type="application/vnd.apple.mpegurl", headers={"Cache-Control": "no-cache"})
+    return web.FileResponse(fpath, headers={"Content-Type": "video/mp2t", "Cache-Control": "public, max-age=3600"})
 
 
 async def api_yt_caption(request: web.Request):
@@ -1701,6 +1828,7 @@ def create_app():
     app.router.add_get("/api/yt/video/{video_id}", api_yt_video)
     app.router.add_get("/api/yt/thumb/{video_id}", api_yt_thumb)
     app.router.add_get("/api/yt/caption", api_yt_caption)
+    app.router.add_get("/api/yt/hls/{job_id}/{fname}", api_yt_hls)
     app.router.add_get("/api/yt/stream", api_yt_stream)
     app.router.add_get("/ws", ws_handler)
     app.router.add_static("/static", WEB_DIR)

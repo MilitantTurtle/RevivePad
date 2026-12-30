@@ -22,6 +22,7 @@
   .bar { -webkit-flex: 0 0 auto; flex: 0 0 auto; background: #1b1c20;
     border-bottom: 1px solid rgba(255,255,255,.1); padding: 9px 12px;
     display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
+  body.standalone .bar { padding-top: 24px; }
   .mbtn { width: 38px; height: 38px; margin-right: 8px; border-radius: 10px; border: 1px solid rgba(255,255,255,.14);
     background: #2b2d31; color: #eef2f6; font-size: 18px; line-height: 36px; text-align: center; cursor: pointer;
     padding: 0; -webkit-flex: 0 0 auto; flex: 0 0 auto; }
@@ -183,6 +184,9 @@
   var currentVideo = null;
   var activeChannel = null;
 
+  if (window.navigator && window.navigator.standalone) {
+    document.body.className = 'standalone';
+  }
   if (window.innerWidth < 720) {
     sideEl.className = 'side collapsed';
   }

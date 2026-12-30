@@ -8,6 +8,7 @@ ARG SPONSORBLOCK_VERSION=6.1.7
 RUN apt-get update && apt-get install -y --no-install-recommends \
     chromium \
     xvfb \
+    ffmpeg \
     fonts-liberation \
     fonts-dejavu-core \
     fonts-noto-color-emoji \
