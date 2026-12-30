@@ -26,8 +26,13 @@
   .btn.sm { height: 30px; line-height: 28px; padding: 0 10px; font-size: 12.5px; border-radius: 8px; }
   .btn + .btn { margin-left: 6px; }
   .card { background: #232428; border: 1px solid rgba(255,255,255,.1); border-radius: 16px;
-    padding: 16px 18px; margin-bottom: 16px; }
-  .card h2 { margin: 0 0 10px; font-size: 17px; font-weight: 700; }
+    padding: 14px 18px; margin-bottom: 14px; }
+  .card h2 { margin: 0; font-size: 17px; font-weight: 700; cursor: pointer;
+    display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
+    -webkit-justify-content: space-between; justify-content: space-between; -webkit-user-select: none; user-select: none; }
+  .card h2 .chev { font-size: 13px; color: rgba(238,242,246,.55); margin-left: 10px; }
+  .card-body { margin-top: 12px; }
+  .card.closed .card-body { display: none; }
   .sub { margin: 0 0 12px; font-size: 13px; color: rgba(238,242,246,.65); line-height: 1.45; }
   .stats { display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap;
     -webkit-align-items: center; align-items: center; margin-bottom: 12px; }
@@ -529,6 +534,38 @@
     });
   });
 
+  function initCollapsible() {
+    var cards = document.querySelectorAll('#content .card');
+    for (var i = 0; i < cards.length; i++) {
+      (function (card, idx) {
+        var h2 = card.querySelector('h2');
+        if (!h2 || card.getAttribute('data-coll')) return;
+        card.setAttribute('data-coll', '1');
+        var body = document.createElement('div');
+        body.className = 'card-body';
+        while (h2.nextSibling) {
+          body.appendChild(h2.nextSibling);
+        }
+        card.appendChild(body);
+        var chev = document.createElement('span');
+        chev.className = 'chev';
+        h2.appendChild(chev);
+        var sync = function () {
+          var closed = card.className.indexOf('closed') >= 0;
+          chev.textContent = closed ? '\u25B6' : '\u25BC';
+        };
+        /* Keep first card (Chromium Status) open by default, others collapsed for tidy scrolling */
+        if (idx > 0) card.className = 'card closed';
+        sync();
+        h2.addEventListener('click', function () {
+          card.className = card.className.indexOf('closed') >= 0 ? 'card' : 'card closed';
+          sync();
+        });
+      })(cards[i], i);
+    }
+  }
+
+  initCollapsible();
   loadAll();
 })();
 </script>
