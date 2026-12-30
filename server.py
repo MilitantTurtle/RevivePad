@@ -1445,9 +1445,9 @@ async def api_yt_search(request: web.Request):
     except Exception as e:
         return web.json_response({"ok": False, "error": str(e)}, status=502)
     out = []
-    for it in (items if isinstance(items, list) else [])[:30]:
+    for it in (items if isinstance(items, list) else [])[:40]:
         vid = it.get("videoId")
-        if not vid:
+        if not vid or it.get("liveNow") or it.get("isUpcoming"):
             continue
         out.append({
             "id": vid,
@@ -1458,6 +1458,8 @@ async def api_yt_search(request: web.Request):
             "views": int(it.get("viewCount") or 0),
             "published": it.get("publishedText", ""),
         })
+        if len(out) >= 30:
+            break
     return web.json_response({"ok": True, "videos": out})
 
 
@@ -1545,7 +1547,10 @@ async def api_yt_video(request: web.Request):
         for vf in adaptive:
             t = (vf.get("type") or "").lower()
             ql = str(vf.get("qualityLabel") or "")
-            if "video/mp4" in t and "avc1" in t and vf.get("url") and ql:
+            vurl = vf.get("url") or ""
+            if "source=yt_live_broadcast" in vurl and "live=1" in vurl:
+                continue
+            if "video/mp4" in t and "avc1" in t and vurl and ql:
                 # Prefer 1080p, 720p, 480p, 360p (cap at 1080p for iPad Air 1 A7 decoder)
                 m = re.match(r"(\d+)", ql)
                 height = int(m.group(1)) if m else 0
@@ -1589,9 +1594,9 @@ async def api_yt_video(request: web.Request):
     captions.sort(key=lambda x: (0 if x["lang"].lower().startswith("en") else 1, x["label"]))
 
     related = []
-    for it in (d.get("recommendedVideos") or [])[:16]:
+    for it in (d.get("recommendedVideos") or [])[:24]:
         rid = it.get("videoId")
-        if not rid:
+        if not rid or it.get("liveNow") or it.get("isUpcoming"):
             continue
         related.append({
             "id": rid,
@@ -1601,6 +1606,8 @@ async def api_yt_video(request: web.Request):
             "length": int(it.get("lengthSeconds") or 0),
             "views": int(it.get("viewCount") or 0),
         })
+        if len(related) >= 16:
+            break
 
     segments = await sb_task if sb_task else []
     return web.json_response({
@@ -1729,7 +1736,11 @@ async def api_yt_hls(request: web.Request):
         if tok:
             tok_q = "?token=" + urllib.parse.quote(tok, safe="")
             txt = re.sub(r"(seg_\d{5}\.ts)", r"\1" + tok_q, txt)
-        return web.Response(text=txt, content_type="application/vnd.apple.mpegurl", headers={"Cache-Control": "no-cache"})
+        return web.Response(
+            text=txt,
+            content_type="application/vnd.apple.mpegurl",
+            headers={"Cache-Control": "no-store, no-cache, must-revalidate"},
+        )
     return web.FileResponse(fpath, headers={"Content-Type": "video/mp2t", "Cache-Control": "public, max-age=3600"})
 
 
