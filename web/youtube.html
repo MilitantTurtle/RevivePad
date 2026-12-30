@@ -183,6 +183,8 @@
   var lastSkipKey = '';
   var currentVideo = null;
   var activeChannel = null;
+  var activeStreams = [];
+  var activeStreamIdx = 0;
 
   if (window.navigator && window.navigator.standalone) {
     document.body.className = 'standalone';
@@ -532,9 +534,12 @@
       });
 
       if (d.streams && d.streams.length) {
+        activeStreams = d.streams;
+        activeStreamIdx = 0;
         setStream(d.streams[0].url, 0);
       } else {
-        toast('No direct MP4 stream available for this video');
+        activeStreams = [];
+        toast('No playable stream — tap Web for live broadcasts');
       }
       if (d.related && d.related.length) {
         secTitle.textContent = 'Up Next';
@@ -542,6 +547,16 @@
       }
     });
   }
+
+  /* Auto-fallback to next stream if primary fails (e.g. live broadcasts) */
+  player.addEventListener('error', function () {
+    if (activeStreamIdx + 1 < activeStreams.length) {
+      activeStreamIdx++;
+      setStream(activeStreams[activeStreamIdx].url, 0);
+    } else if (activeStreams.length) {
+      toast('Stream unavailable (live broadcast?) — tap Web button to watch in Chromium');
+    }
+  });
 
   /* Live SponsorBlock auto-skip */
   player.addEventListener('timeupdate', function () {
