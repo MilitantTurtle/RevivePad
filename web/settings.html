@@ -241,7 +241,7 @@
   function req(method, url, body, cb) {
     var x = new XMLHttpRequest();
     x.open(method, url);
-    x.timeout = 15000;
+    x.timeout = 120000;
     var tok = readTok();
     if (tok) x.setRequestHeader('X-IPD-Auth', tok);
     if (body !== null) x.setRequestHeader('Content-Type', 'application/json');

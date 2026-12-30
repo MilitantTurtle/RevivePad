@@ -1360,36 +1360,39 @@ async def api_yt_feed(request: web.Request):
     if not subs:
         return web.json_response({"ok": True, "empty_subs": True, "videos": []})
 
-    async def fetch_one(sub):
-        try:
-            async with hub.http.get(f"{base}/api/v1/channels/{sub['id']}/videos", ssl=ssl_opt, timeout=10) as r:
-                if r.status != 200:
-                    return []
-                data = await r.json()
-                vids = data.get("videos", []) if isinstance(data, dict) else (data if isinstance(data, list) else [])
-                out = []
-                for it in vids[:6]:
-                    vid = it.get("videoId")
-                    if not vid:
-                        continue
-                    out.append({
-                        "id": vid,
-                        "title": it.get("title", ""),
-                        "author": it.get("author") or sub.get("name", ""),
-                        "authorId": it.get("authorId") or sub["id"],
-                        "length": int(it.get("lengthSeconds") or 0),
-                        "views": int(it.get("viewCount") or 0),
-                        "published": it.get("publishedText", ""),
-                        "publishedTs": int(it.get("published") or 0),
-                    })
-                return out
-        except Exception:
-            return []
+    sem = asyncio.Semaphore(8)
 
-    results = await asyncio.gather(*(fetch_one(s) for s in subs[:15]))
+    async def fetch_one(sub):
+        async with sem:
+            try:
+                async with hub.http.get(f"{base}/api/v1/channels/{sub['id']}/videos", ssl=ssl_opt, timeout=10) as r:
+                    if r.status != 200:
+                        return []
+                    data = await r.json()
+                    vids = data.get("videos", []) if isinstance(data, dict) else (data if isinstance(data, list) else [])
+                    out = []
+                    for it in vids[:4]:
+                        vid = it.get("videoId")
+                        if not vid or it.get("liveNow") or it.get("isUpcoming"):
+                            continue
+                        out.append({
+                            "id": vid,
+                            "title": it.get("title", ""),
+                            "author": it.get("author") or sub.get("name", ""),
+                            "authorId": it.get("authorId") or sub["id"],
+                            "length": int(it.get("lengthSeconds") or 0),
+                            "views": int(it.get("viewCount") or 0),
+                            "published": it.get("publishedText", ""),
+                            "publishedTs": int(it.get("published") or 0),
+                        })
+                    return out
+            except Exception:
+                return []
+
+    results = await asyncio.gather(*(fetch_one(s) for s in subs[:40]))
     merged = [v for batch in results for v in batch]
     merged.sort(key=lambda x: x.get("publishedTs", 0), reverse=True)
-    return web.json_response({"ok": True, "empty_subs": False, "videos": merged[:40]})
+    return web.json_response({"ok": True, "empty_subs": False, "videos": merged[:60]})
 
 
 async def api_yt_import_csv(request: web.Request):
@@ -1463,26 +1466,30 @@ async def api_yt_import_csv(request: web.Request):
 
         base, ssl_opt, _ = _invidious_cfg()
         if base and handles_to_resolve:
-            async def resolve_handle(handle, label):
-                try:
-                    q = urllib.parse.quote_plus(handle)
-                    async with hub.http.get(f"{base}/api/v1/search?q={q}&type=channel", ssl=ssl_opt, timeout=8) as r:
-                        if r.status != 200:
-                            return None
-                        arr = await r.json()
-                        if isinstance(arr, list) and arr:
-                            cid = arr[0].get("authorId") or ""
-                            nm = arr[0].get("author") or label
-                            return (cid, nm)
-                except Exception:
-                    return None
-                return None
+            sem = asyncio.Semaphore(10)
 
-            resolved = await asyncio.gather(*(resolve_handle(h, l) for h, l in handles_to_resolve[:60]))
+            async def resolve_handle(handle, label):
+                async with sem:
+                    try:
+                        q = urllib.parse.quote_plus(handle)
+                        async with hub.http.get(f"{base}/api/v1/search?q={q}&type=channel", ssl=ssl_opt, timeout=10) as r:
+                            if r.status != 200:
+                                return None
+                            arr = await r.json()
+                            if isinstance(arr, list) and arr:
+                                cid = arr[0].get("authorId") or ""
+                                nm = arr[0].get("author") or label
+                                return (cid, nm)
+                    except Exception:
+                        return None
+                    return None
+
+            resolved = await asyncio.gather(*(resolve_handle(h, l) for h, l in handles_to_resolve[:500]))
             for item in resolved:
                 if item:
                     add_sub(item[0], item[1])
 
+    st["subs"].sort(key=lambda s: (s.get("name") or "").lower())
     _save_yt_state(st)
     return web.json_response({"ok": True, "added": added, "total": len(st["subs"])})
 
